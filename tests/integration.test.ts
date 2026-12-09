@@ -1,0 +1,319 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { one, query } from "../src/lib/db";
+import { createFixtureClub, dateDaysAhead, prepareTestDatabase, resetTestDatabase, shutdownTestDb, clubTimeUtc } from "./helpers";
+import { quoteCourtPrice, expireHolds } from "../src/lib/services/schedule";
+import {
+  cancelCourtEvent,
+  createBookingHold,
+  createRecurringBlockSeries,
+  createStaffReservation,
+  getCourtEventForClub,
+  guestTokenMatches,
+  requestGuestCancellation
+} from "../src/lib/services/bookings";
+import { getMembership, requireClubPermission, roleCan } from "../src/lib/auth";
+import { createClubWithOwner, getPublishedSiteContent, publishClubSite } from "../src/lib/services/content";
+import { upsertRateBand } from "../src/lib/services/operations";
+import { handleStripeWebhook, recordManualPayment, stripeWebhookTestSignature } from "../src/lib/services/payments";
+import { createProductOrder, expireProductOrders, markOrderCollected, markOrderPaid, markOrderReady, upsertProduct } from "../src/lib/services/shop";
+import type { User } from "../src/lib/types";
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  await resetTestDatabase();
+});
+afterAll(shutdownTestDb);
+
+describe("tenant isolation and role permissions", () => {
+  it("prevents cross-club reads and role-inappropriate writes", async () => {
+    const first = await createFixtureClub({ slug: "club-one", ownerEmail: "owner1@example.test" });
+    const second = await createFixtureClub({ slug: "club-two", ownerEmail: "owner2@example.test" });
+    const reservation = await createStaffReservation({
+      clubId: first.club.id,
+      clubTimezone: first.club.timezone,
+      courtId: first.court.id,
+      startsAt: clubTimeUtc(3, 10 * 60),
+      endsAt: clubTimeUtc(3, 11 * 60),
+      customerName: "Tenant One Player"
+    });
+    expect(await getCourtEventForClub(reservation.reservation.id, second.club.id)).toBeUndefined();
+
+    const ownerUser: User = { id: first.ownerId, email: "owner1@example.test", full_name: "Owner", auth_provider: "dev", auth_subject: null };
+    await expect(requireClubPermission(ownerUser, second.club.id, "club:manage")).rejects.toThrow("Forbidden");
+    expect(await getMembership(first.ownerId, second.club.id)).toBeUndefined();
+
+    const staffResult = await query<{ id: string }>("INSERT INTO users(email,full_name,auth_provider) VALUES ('fd@example.test','FD','dev') RETURNING id");
+    await query("INSERT INTO club_memberships(club_id,user_id,role) VALUES ($1,$2,'front_desk')", [first.club.id, staffResult.rows[0].id]);
+    expect(roleCan("front_desk", "reservations:manage")).toBe(true);
+    expect(roleCan("front_desk", "content:edit")).toBe(false);
+    expect(roleCan("content_editor", "content:edit")).toBe(true);
+    expect(roleCan("content_editor", "payments:manage")).toBe(false);
+  });
+
+  it("lets a second club onboard and publish without code changes", async () => {
+    const owner = await query<{ id: string }>("INSERT INTO users(email,full_name,auth_provider) VALUES ('newowner@example.test','New Owner','dev') RETURNING id");
+    const club = await createClubWithOwner({
+      ownerUserId: owner.rows[0].id,
+      name: "Second Acceptance Club",
+      slug: "second-acceptance",
+      contactEmail: "second@example.test",
+      phone: "555",
+      addressLine1: "2 Court Lane",
+      city: "Test",
+      region: "TS",
+      postalCode: "00000",
+      timezone: "America/New_York"
+    });
+    const published = await publishClubSite(club.id, owner.rows[0].id);
+    expect(published.version).toBe(1);
+    expect((await getPublishedSiteContent(club.id))?.content.template).toBe("club-v1");
+  });
+});
+
+describe("pricing, inventory, and recurring blocks", () => {
+  it("prices a reservation spanning two rate bands pro-rata and stores the quote", async () => {
+    const fixture = await createFixtureClub({ slug: "pricing-club", ownerEmail: "pricing@example.test" });
+    const startsAt = clubTimeUtc(3, 15 * 60 + 30);
+    const endsAt = clubTimeUtc(3, 16 * 60 + 30);
+    const quote = await quoteCourtPrice({ clubId: fixture.club.id, timezone: fixture.club.timezone, startsAt, endsAt });
+    expect(quote.totalCents).toBe(4000);
+    expect(quote.breakdown.reduce((sum, segment) => sum + segment.amountCents, 0)).toBe(quote.totalCents);
+    expect(quote.breakdown.map((segment) => segment.bandName)).toEqual(["Day", "Evening"]);
+
+    const reservation = await createStaffReservation({
+      clubId: fixture.club.id,
+      clubTimezone: fixture.club.timezone,
+      courtId: fixture.court.id,
+      startsAt,
+      endsAt,
+      customerName: "Price Test"
+    });
+    expect(reservation.reservation.quoted_total_cents).toBe(4000);
+    await upsertRateBand({ clubId: fixture.club.id, name: "Day", daysOfWeek: [1,2,3,4,5,6,7], startMinutes: 6*60, endMinutes: 16*60, hourlyRateCents: 9000, priority: 2, active: true });
+    const stored = await getCourtEventForClub(reservation.reservation.id, fixture.club.id);
+    expect(stored?.quoted_total_cents).toBe(4000);
+  });
+
+  it("uses one inventory for staff and online bookings and prevents overlap", async () => {
+    const fixture = await createFixtureClub({ slug: "overlap-club", ownerEmail: "overlap@example.test" });
+    const startsAt = clubTimeUtc(4, 10 * 60);
+    const endsAt = clubTimeUtc(4, 11 * 60);
+    await createStaffReservation({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt, endsAt, customerName: "Phone booking"
+    });
+    await expect(createBookingHold({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt: clubTimeUtc(4, 10 * 60 + 30), endsAt: clubTimeUtc(4, 11 * 60 + 30),
+      customerName: "Online Player", customerEmail: "online@example.test"
+    })).rejects.toThrow("no longer available");
+  });
+
+  it("allows exactly one concurrent hold for the same court time", async () => {
+    const fixture = await createFixtureClub({ slug: "race-club", ownerEmail: "race@example.test" });
+    const input = {
+      clubId: fixture.club.id,
+      clubTimezone: fixture.club.timezone,
+      courtId: fixture.court.id,
+      startsAt: clubTimeUtc(5, 12 * 60),
+      endsAt: clubTimeUtc(5, 13 * 60),
+      customerName: "Race Player",
+      customerEmail: "race@example.test"
+    };
+    const results = await Promise.allSettled([createBookingHold(input), createBookingHold(input)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+  });
+
+  it("expires holds and releases inventory", async () => {
+    const fixture = await createFixtureClub({ slug: "hold-club", ownerEmail: "hold@example.test" });
+    const startsAt = clubTimeUtc(5, 14 * 60);
+    const endsAt = clubTimeUtc(5, 15 * 60);
+    const hold = await createBookingHold({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt, endsAt, customerName: "Hold Player", customerEmail: "hold@example.test"
+    });
+    await query("UPDATE court_events SET hold_expires_at = now() - interval '1 minute' WHERE id=$1", [hold.hold.id]);
+    await expireHolds(fixture.club.id);
+    const second = await createBookingHold({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt, endsAt, customerName: "Second Player", customerEmail: "second@example.test"
+    });
+    expect(second.hold.event_status).toBe("active");
+    expect(guestTokenMatches(second.guestToken, second.hold.cancellation_token_hash)).toBe(true);
+    expect(guestTokenMatches("wrong-token-with-enough-length", second.hold.cancellation_token_hash)).toBe(false);
+  });
+
+  it("checks every occurrence in a recurring series atomically and supports exceptions", async () => {
+    const fixture = await createFixtureClub({ slug: "series-club", ownerEmail: "series@example.test" });
+    const firstDate = dateDaysAhead(7);
+    const series = await createRecurringBlockSeries({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      firstDateIso: firstDate, startMinutes: 18 * 60, endMinutes: 19 * 60, occurrences: 2,
+      title: "Weekly lesson", blockType: "lesson"
+    });
+    expect(series.events).toHaveLength(2);
+
+    await expect(createRecurringBlockSeries({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      firstDateIso: firstDate, startMinutes: 18 * 60 + 30, endMinutes: 19 * 60 + 30, occurrences: 2,
+      title: "Conflicting contract", blockType: "contract"
+    })).rejects.toThrow("no longer available");
+    const failedSeries = await one("SELECT * FROM recurring_block_series WHERE title='Conflicting contract'");
+    expect(failedSeries).toBeUndefined();
+
+    await cancelCourtEvent({ eventId: series.events[0].id, clubId: fixture.club.id, reason: "one-week exception" });
+    const startsAt = new Date(series.events[0].starts_at);
+    const endsAt = new Date(series.events[0].ends_at);
+    const fill = await createStaffReservation({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt, endsAt, customerName: "Exception replacement"
+    });
+    expect(fill.reservation.event_status).toBe("confirmed");
+  });
+});
+
+describe("payments and guest cancellation", () => {
+  it("records manual payments idempotently", async () => {
+    const fixture = await createFixtureClub({ slug: "manual-pay", ownerEmail: "manual@example.test" });
+    const reservation = await createStaffReservation({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt: clubTimeUtc(4, 9 * 60), endsAt: clubTimeUtc(4, 10 * 60), customerName: "Cash Player"
+    });
+    const input = {
+      clubId: fixture.club.id,
+      courtEventId: reservation.reservation.id,
+      amountCents: 1000,
+      currency: "USD",
+      method: "cash" as const,
+      recordedBy: fixture.ownerId,
+      idempotencyKey: "same-request"
+    };
+    const first = await recordManualPayment(input);
+    const second = await recordManualPayment(input);
+    expect(second.id).toBe(first.id);
+    const count = await one<{ count: string }>("SELECT count(*) FROM payments WHERE idempotency_key='same-request'");
+    expect(Number(count?.count)).toBe(1);
+
+    const other = await createFixtureClub({ slug: "other-pay", ownerEmail: "otherpay@example.test" });
+    await expect(recordManualPayment({
+      clubId: other.club.id,
+      courtEventId: reservation.reservation.id,
+      amountCents: 1000,
+      currency: "USD",
+      method: "cash",
+      recordedBy: other.ownerId,
+      idempotencyKey: "cross-club-should-fail"
+    })).rejects.toThrow("does not belong");
+  });
+
+  it("processes signed payment webhooks idempotently and treats duplicate events as no-ops", async () => {
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+    process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    const fixture = await createFixtureClub({ slug: "stripe-club", ownerEmail: "stripe@example.test" });
+    const hold = await createBookingHold({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt: clubTimeUtc(5, 9 * 60), endsAt: clubTimeUtc(5, 10 * 60),
+      customerName: "Stripe Player", customerEmail: "stripe@example.test"
+    });
+    const payload = JSON.stringify({
+      id: "evt_test_confirm", object: "event", type: "checkout.session.completed",
+      data: { object: {
+        id: "cs_test_confirm", object: "checkout.session", amount_total: hold.quote.totalCents, currency: "usd", payment_intent: "pi_test_confirm",
+        metadata: { type: "court_booking", club_id: fixture.club.id, hold_id: hold.hold.id }
+      } }
+    });
+    const signature = stripeWebhookTestSignature(payload, "whsec_test");
+    const first = await handleStripeWebhook(payload, signature);
+    expect(first.result).toBe("confirmed");
+    const duplicate = await handleStripeWebhook(payload, signature);
+    expect(duplicate.duplicate).toBe(true);
+    const paymentCount = await one<{ count: string }>("SELECT count(*) FROM payments WHERE provider_payment_id='pi_test_confirm'");
+    expect(Number(paymentCount?.count)).toBe(1);
+    const converted = await getCourtEventForClub(hold.hold.id, fixture.club.id);
+    expect(converted?.event_type).toBe("reservation");
+  });
+
+  it("marks late payment after hold expiration for review instead of confirming inventory", async () => {
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+    process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
+    const fixture = await createFixtureClub({ slug: "late-club", ownerEmail: "late@example.test" });
+    const hold = await createBookingHold({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt: clubTimeUtc(5, 11 * 60), endsAt: clubTimeUtc(5, 12 * 60),
+      customerName: "Late Player", customerEmail: "late@example.test"
+    });
+    await query("UPDATE court_events SET hold_expires_at = now() - interval '2 minutes' WHERE id=$1", [hold.hold.id]);
+    await expireHolds(fixture.club.id);
+    const payload = JSON.stringify({
+      id: "evt_test_late", object: "event", type: "checkout.session.completed",
+      data: { object: {
+        id: "cs_test_late", object: "checkout.session", amount_total: hold.quote.totalCents, currency: "usd", payment_intent: "pi_test_late",
+        metadata: { type: "court_booking", club_id: fixture.club.id, hold_id: hold.hold.id }
+      } }
+    });
+    const result = await handleStripeWebhook(payload, stripeWebhookTestSignature(payload, "whsec_test"));
+    expect(result.result).toBe("late_payment_needs_review");
+    const event = await getCourtEventForClub(hold.hold.id, fixture.club.id);
+    expect(event?.event_status).toBe("expired");
+    const payment = await one<{ status: string }>("SELECT status FROM payments WHERE provider_payment_id='pi_test_late'");
+    expect(payment?.status).toBe("late_needs_review");
+  });
+
+  it("cancels before cutoff and creates a request after cutoff", async () => {
+    const fixture = await createFixtureClub({ slug: "cancel-club", ownerEmail: "cancel@example.test" });
+    const future = await createStaffReservation({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt: clubTimeUtc(5, 8 * 60), endsAt: clubTimeUtc(5, 9 * 60), customerName: "Future Player"
+    });
+    const direct = await requestGuestCancellation(future.guestToken);
+    expect(direct.state).toBe("cancelled");
+
+    const soon = await createStaffReservation({
+      clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
+      startsAt: new Date(Date.now() + 2 * 60 * 60 * 1000), endsAt: new Date(Date.now() + 3 * 60 * 60 * 1000), customerName: "Soon Player"
+    });
+    const requested = await requestGuestCancellation(soon.guestToken);
+    expect(requested.state).toBe("requested");
+  });
+});
+
+describe("pickup pro shop inventory", () => {
+  it("lets only one concurrent checkout buy the last item", async () => {
+    const fixture = await createFixtureClub({ slug: "shop-race", ownerEmail: "shoprace@example.test" });
+    const product = await upsertProduct({ clubId: fixture.club.id, name: "Last grip", description: "test", priceCents: 900, inventoryCount: 1, pickupInstructions: "front desk", active: true });
+    const input = {
+      clubId: fixture.club.id,
+      customerName: "Shopper",
+      customerEmail: "shopper@example.test",
+      paymentMethod: "pay_at_pickup" as const,
+      items: [{ productId: product.id, quantity: 1 }]
+    };
+    const results = await Promise.allSettled([createProductOrder(input), createProductOrder(input)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+    const stored = await one<{ inventory_count: number }>("SELECT inventory_count FROM products WHERE id=$1", [product.id]);
+    expect(stored?.inventory_count).toBe(0);
+  });
+
+  it("restores inventory when an unpaid order expires and supports staff fulfillment", async () => {
+    const fixture = await createFixtureClub({ slug: "shop-expiry", ownerEmail: "shopexpiry@example.test" });
+    const product = await upsertProduct({ clubId: fixture.club.id, name: "Club shirt", description: "test", priceCents: 2800, inventoryCount: 2, pickupInstructions: "front desk", active: true });
+    const order = await createProductOrder({
+      clubId: fixture.club.id, customerName: "Expiry Shopper", customerEmail: "expiry@example.test", paymentMethod: "stripe",
+      items: [{ productId: product.id, quantity: 1 }]
+    });
+    await query("UPDATE product_orders SET expires_at=now()-interval '1 minute' WHERE id=$1", [order.order.id]);
+    expect(await expireProductOrders(fixture.club.id)).toBe(1);
+    expect((await one<{ inventory_count: number }>("SELECT inventory_count FROM products WHERE id=$1", [product.id]))?.inventory_count).toBe(2);
+
+    const fulfillment = await createProductOrder({
+      clubId: fixture.club.id, customerName: "Pickup Shopper", customerEmail: "pickup@example.test", paymentMethod: "pay_at_pickup",
+      items: [{ productId: product.id, quantity: 1 }]
+    });
+    await markOrderPaid(fulfillment.order.id, fixture.club.id, fixture.ownerId);
+    await markOrderReady(fulfillment.order.id, fixture.club.id, fixture.ownerId);
+    const collected = await markOrderCollected(fulfillment.order.id, fixture.club.id, fixture.ownerId);
+    expect(collected.status).toBe("collected");
+  });
+});

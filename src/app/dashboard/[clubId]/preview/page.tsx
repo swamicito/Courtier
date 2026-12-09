@@ -1,0 +1,19 @@
+import { notFound } from "next/navigation";
+import { getMembership, requireUser } from "@/lib/auth";
+import { getClubById } from "@/lib/db/tenancy";
+import { getDraftSiteContent } from "@/lib/services/content";
+import { loadSiteData } from "@/lib/services/public-site";
+import { HomePage } from "@/components/TenantSite";
+
+export const dynamic = "force-dynamic";
+
+export default async function PreviewPage({ params }: { params: Promise<{ clubId: string }> }) {
+  const { clubId } = await params;
+  const user = await requireUser();
+  if (!await getMembership(user.id, clubId)) notFound();
+  const club = await getClubById(clubId);
+  const draft = await getDraftSiteContent(clubId);
+  if (!club || !draft) notFound();
+  const data = await loadSiteData(club, true);
+  return <HomePage club={club} content={draft.content} data={data} preview />;
+}

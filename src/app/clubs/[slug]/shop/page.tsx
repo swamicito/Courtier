@@ -1,0 +1,31 @@
+import { notFound } from "next/navigation";
+import { getClubBySlug } from "@/lib/db/tenancy";
+import { getPublishedSiteContent } from "@/lib/services/content";
+import { loadSiteData } from "@/lib/services/public-site";
+import { ShopPageShell } from "@/components/TenantSite";
+import { ShopStorefront } from "@/components/ShopStorefront";
+
+export const dynamic = "force-dynamic";
+
+export default async function Shop({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const club = await getClubBySlug(slug);
+  if (!club) notFound();
+  const published = await getPublishedSiteContent(club.id);
+  if (!published || !published.content.features.shopEnabled) notFound();
+  const data = await loadSiteData(club, false);
+  return (
+    <ShopPageShell club={club} content={published.content}>
+      <ShopStorefront slug={club.slug} products={data.products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        photoAssetId: p.photo_asset_id,
+        priceCents: p.price_cents,
+        currency: p.currency,
+        inventoryCount: p.inventory_count,
+        pickupInstructions: p.pickup_instructions
+      }))} />
+    </ShopPageShell>
+  );
+}

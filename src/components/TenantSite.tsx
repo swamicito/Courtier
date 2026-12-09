@@ -1,0 +1,254 @@
+import Link from "next/link";
+import { formatMoney } from "@/lib/money";
+import { minutesToTime } from "@/lib/time";
+import type { Club, SiteContent } from "@/lib/types";
+import type { loadSiteData } from "@/lib/services/public-site";
+
+type SiteData = Awaited<ReturnType<typeof loadSiteData>>;
+
+const dayNames = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function assetUrl(id: string | null | undefined) {
+  return id ? `/api/files/${id}` : null;
+}
+
+export function TenantShell({
+  club,
+  content,
+  children,
+  preview = false
+}: {
+  club: Club;
+  content: SiteContent;
+  children: React.ReactNode;
+  preview?: boolean;
+}) {
+  const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
+  const shopEnabled = content.features.shopEnabled;
+  const style = {
+    "--tenant-primary": content.brand.primary,
+    "--tenant-accent": content.brand.accent,
+    "--tenant-bg": content.brand.background,
+    "--tenant-text": content.brand.text
+  } as React.CSSProperties;
+  const logo = assetUrl(content.brand.logoAssetId);
+  return (
+    <div className="tenant-site" style={style}>
+      {preview ? <div style={{ background: "#3b2b00", color: "white", textAlign: "center", padding: 8, fontWeight: 800 }}>Private draft preview — unpublished changes are not public.</div> : null}
+      <nav className="tenant-nav">
+        <Link className="tenant-brand" href={base}>
+          {logo ? <img src={logo} alt="" /> : <span className="logo-ball" />}
+          {club.name}
+        </Link>
+        <div className="tenant-links">
+          <Link href={base}>Home</Link>
+          <Link href={`${base}/court-rentals`}>Court Rentals</Link>
+          <Link href={`${base}/programs/adult`}>Adult Programs</Link>
+          <Link href={`${base}/programs/junior`}>Junior Programs</Link>
+          <Link href={`${base}/updates`}>Club Updates</Link>
+          <Link href={`${base}/contact`}>Contact</Link>
+          {shopEnabled ? <Link href={`${base}/shop`}>Shop</Link> : null}
+        </div>
+      </nav>
+      {children}
+      <footer className="tenant-footer">
+        <div className="container">
+          <div><strong>{club.name}</strong><p className="small">Powered by Courtier · demo content is fictional</p></div>
+          <div className="small">{club.address_line1}{club.city ? `, ${club.city}` : ""}<br />{club.phone} · {club.contact_email}</div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function ProgramCard({ program }: { program: SiteData["programs"][number] }) {
+  return (
+    <article className="tenant-card program-card">
+      <div className="program-meta">
+        <span className="pill blue">{program.audience}</span>
+        <span className="pill yellow">{program.registration_status}</span>
+        {program.featured ? <span className="pill green">featured</span> : null}
+      </div>
+      <h3>{program.title}</h3>
+      <p>{program.description}</p>
+      <div className="small muted">
+        {program.age_range ? <div>Ages: {program.age_range}</div> : null}
+        {program.level ? <div>Level: {program.level}</div> : null}
+        {program.schedule_text ? <div>Schedule: {program.schedule_text}</div> : null}
+        {program.start_date ? <div>Dates: {String(program.start_date).slice(0, 10)}{program.end_date ? ` – ${String(program.end_date).slice(0, 10)}` : ""}</div> : null}
+        {program.coach_name ? <div>Coach: {program.coach_name}</div> : null}
+      </div>
+      <div className="spread">
+        <strong>{program.tuition_cents != null ? formatMoney(program.tuition_cents, program.currency) : "Inquire"}</strong>
+        {program.registration_url ? <a className="button small secondary" href={program.registration_url} target="_blank" rel="noreferrer">Registration link</a> : <span className="small muted">Registration inquiry</span>}
+      </div>
+    </article>
+  );
+}
+
+function AnnouncementSection({ data }: { data: SiteData }) {
+  if (data.announcements.length === 0) return null;
+  return (
+    <section className="tenant-section">
+      <div className="section-head"><div><span className="eyebrow">Announcements</span><h2>Timely club notices</h2></div></div>
+      <div className="stack">
+        {data.announcements.map((announcement) => (
+          <div key={announcement.id} className="tenant-card announcement">
+            <span className={`pill ${announcement.severity === "urgent" ? "red" : announcement.severity === "warning" ? "yellow" : "blue"}`}>{announcement.severity}</span>
+            <h3>{announcement.title}</h3>
+            <p>{announcement.body}</p>
+            <p className="small muted">Visible {new Date(announcement.starts_at).toLocaleString()} – {new Date(announcement.ends_at).toLocaleString()}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RatesSection({ club, content, data, link = true }: { club: Club; content: SiteContent; data: SiteData; link?: boolean }) {
+  return (
+    <section className="tenant-section">
+      <div className="section-head">
+        <div><span className="eyebrow">Court rentals</span><h2>Simple, transparent court rates</h2></div>
+        {link ? <Link className="button" href={`/clubs/${club.slug}/court-rentals`}>Check availability</Link> : null}
+      </div>
+      {content.copy.rentalsIntro ? <p className="lede" style={{ marginBottom: 20 }}>{content.copy.rentalsIntro}</p> : null}
+      <div className="grid two">
+        <div className="tenant-card">
+          {data.rateBands.map((band) => (
+            <div className="rate-line" key={band.id}>
+              <div><strong>{band.name}</strong><p className="small muted">{band.days_of_week.map((d: number) => dayNames[d]).join(" · ")} · {minutesToTime(band.start_minutes)}–{minutesToTime(band.end_minutes)}</p></div>
+              <strong>{formatMoney(band.hourly_rate_cents)}/hour</strong>
+            </div>
+          ))}
+        </div>
+        <div className="tenant-card dark">
+          <h3>Hours</h3>
+          <div className="stack" style={{ marginTop: 14 }}>
+            {data.hours.map((row) => <div className="spread" key={row.id}><span>{dayNames[row.weekday]}</span><strong>{row.closed ? "Closed" : `${minutesToTime(row.open_minutes)}–${minutesToTime(row.close_minutes)}`}</strong></div>)}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ProgramsSection({ data, audience }: { data: SiteData; audience?: "adult" | "junior" }) {
+  const programs = audience ? data.programs.filter((p) => p.audience === audience) : data.programs;
+  return (
+    <section className="tenant-section">
+      <div className="section-head"><div><span className="eyebrow">Programs</span><h2>{audience === "adult" ? "Adult programs" : audience === "junior" ? "Junior programs" : "Seasonal programs"}</h2></div></div>
+      {programs.length ? <div className="grid two">{programs.map((program) => <ProgramCard key={program.id} program={program} />)}</div> : <div className="tenant-card"><p className="muted">Programs will be posted soon.</p></div>}
+    </section>
+  );
+}
+
+function PhotosSection({ content }: { content: SiteContent }) {
+  const photos = content.brand.photoAssetIds;
+  return (
+    <section className="tenant-section">
+      <div className="section-head"><div><span className="eyebrow">Facility</span><h2>Inside the club</h2></div></div>
+      <div className="photo-grid">
+        {(photos.length ? photos : [null, null, null]).slice(0, 6).map((id, index) => (
+          <div className={`photo-tile ${id ? "" : "no-image"}`} key={id || index}>{id ? <img src={`/api/files/${id}`} alt="Club facility" /> : null}</div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function UpdatesSection({ data, home = false }: { data: SiteData; home?: boolean }) {
+  const posts = home ? data.posts.filter((p) => p.featured_home).concat(data.posts.filter((p) => !p.featured_home)).slice(0, 3) : data.posts;
+  return (
+    <section className="tenant-section">
+      <div className="section-head"><div><span className="eyebrow">Club updates</span><h2>News from the front desk</h2></div></div>
+      {posts.length ? <div className="grid three">{posts.map((post) => (
+        <article className="tenant-card stack" key={post.id}>
+          {post.image_asset_id ? <img src={`/api/files/${post.image_asset_id}`} alt="" style={{ borderRadius: 16, aspectRatio: "16/9", objectFit: "cover" }} /> : null}
+          {post.featured_home ? <span className="pill green">Featured</span> : null}
+          <h3>{post.title}</h3>
+          <p>{post.body.length > 260 ? `${post.body.slice(0, 260)}…` : post.body}</p>
+          {post.link_url ? <Link className="button small secondary" href={post.link_url}>{post.link_label || "Read more"}</Link> : null}
+        </article>
+      ))}</div> : <div className="tenant-card"><p className="muted">No updates have been posted yet.</p></div>}
+    </section>
+  );
+}
+
+function ContactSection({ club, data }: { club: Club; data: SiteData }) {
+  return (
+    <section className="tenant-section">
+      <div className="section-head"><div><span className="eyebrow">Contact</span><h2>Visit or call the club</h2></div></div>
+      <div className="grid two">
+        <div className="tenant-card stack">
+          <h3>{club.name}</h3>
+          <p>{club.address_line1}{club.address_line2 ? `, ${club.address_line2}` : ""}<br />{club.city}, {club.region} {club.postal_code}</p>
+          <p><strong>{club.phone}</strong><br /><a href={`mailto:${club.contact_email}`}>{club.contact_email}</a></p>
+          <p className="small muted">Timezone: {club.timezone}. All booking times are shown in club time.</p>
+        </div>
+        <div className="tenant-card">
+          <h3>Staff contacts</h3>
+          <div className="stack" style={{ marginTop: 12 }}>
+            {data.staff.filter((s) => s.visible).map((person) => <div key={person.id}><strong>{person.name}</strong><p className="small muted">{person.role_title} · {person.email || person.phone || "Front desk"}</p></div>)}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function HomePage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  const sections = new Map(content.sections.filter((s) => s.visible).map((s) => [s.id, s]));
+  const heroImage = assetUrl(content.hero.imageAssetId);
+  const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
+  const ordered = content.sections.filter((s) => s.visible).map((s) => s.id);
+  return (
+    <TenantShell club={club} content={content} preview={preview}>
+      {ordered.map((section) => {
+        if (section === "hero" && sections.has("hero")) {
+          return (
+            <section className="tenant-hero" key="hero">
+              <div className="stack">
+                <span className="demo-label">Demo club content</span>
+                <h1>{content.hero.headline || club.hero_headline || club.name}</h1>
+                <p className="lede">{content.hero.subheadline || club.hero_subheadline || club.description}</p>
+                {content.copy.aboutBody ? <p className="muted">{content.copy.aboutBody}</p> : null}
+                <div className="hero-actions">
+                  <Link className="button" href={`${base}/court-rentals`}>{content.hero.ctaLabel}</Link>
+                  <Link className="button secondary" href={`${base}/contact`}>Contact the club</Link>
+                </div>
+              </div>
+              <div className="tenant-hero-art">{heroImage ? <img src={heroImage} alt="Club courts" /> : null}</div>
+            </section>
+          );
+        }
+        if (section === "rates") return <RatesSection key="rates" club={club} content={content} data={data} />;
+        if (section === "programs") return <ProgramsSection key="programs" data={data} />;
+        if (section === "announcements") return <AnnouncementSection key="announcements" data={data} />;
+        if (section === "photos") return <PhotosSection key="photos" content={content} />;
+        if (section === "updates") return <UpdatesSection key="updates" data={data} home />;
+        if (section === "contact") return <ContactSection key="contact" club={club} data={data} />;
+        return null;
+      })}
+    </TenantShell>
+  );
+}
+
+export function RatesPage({ club, content, data, children, preview = false }: { club: Club; content: SiteContent; data: SiteData; children?: React.ReactNode; preview?: boolean }) {
+  return <TenantShell club={club} content={content} preview={preview}><RatesSection club={club} content={content} data={data} link={false} />{children}</TenantShell>;
+}
+export function AdultProgramsPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  return <TenantShell club={club} content={content} preview={preview}><section className="tenant-section"><p className="lede">{content.copy.adultProgramsIntro}</p></section><ProgramsSection data={data} audience="adult" /></TenantShell>;
+}
+export function JuniorProgramsPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  return <TenantShell club={club} content={content} preview={preview}><section className="tenant-section"><p className="lede">{content.copy.juniorProgramsIntro}</p></section><ProgramsSection data={data} audience="junior" /></TenantShell>;
+}
+export function UpdatesPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  return <TenantShell club={club} content={content} preview={preview}><UpdatesSection data={data} /></TenantShell>;
+}
+export function ContactPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  return <TenantShell club={club} content={content} preview={preview}><ContactSection club={club} data={data} /></TenantShell>;
+}
+export function ShopPageShell({ club, content, children, preview = false }: { club: Club; content: SiteContent; children: React.ReactNode; preview?: boolean }) {
+  return <TenantShell club={club} content={content} preview={preview}><section className="tenant-section"><span className="eyebrow">Pickup-only pro shop</span><h2>Club shop</h2><p className="lede">{content.copy.shopIntro}</p></section>{children}</TenantShell>;
+}
