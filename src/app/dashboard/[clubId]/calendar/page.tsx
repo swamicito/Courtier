@@ -20,7 +20,7 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   return (
     <div className="stack">
       <div className="page-title spread">
-        <div><span className="eyebrow">Court operations</span><h1 style={{ fontSize: 46 }}>Staff calendar</h1><p className="lede">Every court is a column. Staff and online bookings use the same conflict-safe inventory.</p></div>
+        <div><span className="eyebrow">Court operations</span><h1>Staff calendar</h1><p className="lede">Every court is a column. Staff and online bookings use the same conflict-safe inventory.</p></div>
         <form method="get" className="row"><input type="date" name="date" defaultValue={date} /><button className="button secondary" type="submit">Go</button></form>
       </div>
 

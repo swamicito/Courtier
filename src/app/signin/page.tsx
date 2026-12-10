@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { authProvider, getCurrentUser } from "@/lib/auth";
 import { signInDemo } from "@/server/actions/auth";
+import { BallMark } from "@/components/BrandLogo";
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -10,12 +11,12 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   return (
     <main className="platform-shell">
       <nav className="platform-nav">
-        <Link href="/" className="logo-lockup"><span className="logo-ball" /> Courtier</Link>
+        <Link href="/" className="logo-lockup"><BallMark size={28} /> Courtier</Link>
       </nav>
       <section className="narrow" style={{ padding: "70px 0" }}>
         <div className="card stack">
           <span className="eyebrow">Demo authentication</span>
-          <h1 style={{ fontSize: 46 }}>Sign in to manage a club.</h1>
+          <h1>Sign in to manage a club.</h1>
           <p className="lede">
             Local development uses a passwordless demo identity adapter. Production deployments are designed
             to plug in managed authentication and map provider subjects into the same membership model.

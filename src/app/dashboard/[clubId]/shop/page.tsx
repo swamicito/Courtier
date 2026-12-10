@@ -15,7 +15,7 @@ export default async function ShopDashboard({ params }: { params: Promise<{ club
   const [products, orders] = await Promise.all([listProducts(clubId, true), listOrders(clubId)]);
   return (
     <div className="stack">
-      <div className="page-title"><span className="eyebrow">Pickup-only pro shop</span><h1 style={{ fontSize: 46 }}>Products and fulfillment</h1><p className="lede">Inventory is decremented atomically at checkout and restored when unpaid orders expire or are canceled.</p></div>
+      <div className="page-title"><span className="eyebrow">Pickup-only pro shop</span><h1>Products and fulfillment</h1><p className="lede">Inventory is decremented atomically at checkout and restored when unpaid orders expire or are canceled.</p></div>
       <div className="grid two">
         <div className="card stack"><h2>Add product</h2>
           <StatefulForm action={saveProductAction} className="form-grid" submitLabel="Save product">

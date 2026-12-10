@@ -79,24 +79,24 @@ export type SiteContent = z.infer<typeof siteContentSchema>;
 export const visualPresets = {
   classic: {
     label: "Classic Club",
-    primary: "#17543A",
-    accent: "#D8E94E",
-    background: "#F8F6EF",
-    text: "#17211B"
+    primary: "#143C26",
+    accent: "#D9F24F",
+    background: "#F7F4EC",
+    text: "#102016"
   },
   modern: {
     label: "Modern Performance",
-    primary: "#111827",
-    accent: "#B8F135",
-    background: "#F5F7FA",
-    text: "#0E1420"
+    primary: "#101623",
+    accent: "#C6F24E",
+    background: "#F4F5F2",
+    text: "#0D131F"
   },
   coastal: {
     label: "Coastal Racquet",
-    primary: "#155E75",
-    accent: "#F4C95D",
-    background: "#FBF7EF",
-    text: "#17242B"
+    primary: "#114E60",
+    accent: "#EFC65C",
+    background: "#FAF5EB",
+    text: "#12242C"
   }
 } as const;
 

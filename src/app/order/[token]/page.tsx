@@ -18,7 +18,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
       <section className="narrow" style={{ padding: "60px 0" }}>
         <div className="card stack">
           <span className="eyebrow">Secure pickup order link</span>
-          <h1 style={{ fontSize: 46 }}>{order.club_name}</h1>
+          <h1>{order.club_name}</h1>
           <div className="grid two">
             <div className="card flat"><span className="muted small">Order status</span><h3>{order.status.replaceAll("_", " ")}</h3></div>
             <div className="card flat"><span className="muted small">Total</span><h3>{formatMoney(order.total_cents, order.currency)}</h3></div>

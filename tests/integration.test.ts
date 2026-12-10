@@ -269,9 +269,12 @@ describe("payments and guest cancellation", () => {
     const direct = await requestGuestCancellation(future.guestToken);
     expect(direct.state).toBe("cancelled");
 
+    // Widen the cutoff to 3 days so a tomorrow-morning reservation is always inside it;
+    // booking at fixed club hours keeps this deterministic regardless of when tests run.
+    await query("UPDATE booking_policies SET cancellation_cutoff_minutes = 4320 WHERE club_id = $1", [fixture.club.id]);
     const soon = await createStaffReservation({
       clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
-      startsAt: new Date(Date.now() + 2 * 60 * 60 * 1000), endsAt: new Date(Date.now() + 3 * 60 * 60 * 1000), customerName: "Soon Player"
+      startsAt: clubTimeUtc(1, 8 * 60), endsAt: clubTimeUtc(1, 9 * 60), customerName: "Soon Player"
     });
     const requested = await requestGuestCancellation(soon.guestToken);
     expect(requested.state).toBe("requested");

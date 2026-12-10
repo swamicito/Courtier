@@ -16,7 +16,7 @@ export default async function PaymentsPage({ params }: { params: Promise<{ clubI
   const [uncollected, payments] = await Promise.all([listUncollectedReservations(clubId), listPaymentsForClub(clubId)]);
   return (
     <div className="stack">
-      <div className="page-title"><span className="eyebrow">Payments</span><h1 style={{ fontSize: 46 }}>Collections and refunds</h1><p className="lede">Record cash, check, or external terminal payments. Hosted card payments arrive through signed idempotent webhooks.</p></div>
+      <div className="page-title"><span className="eyebrow">Payments</span><h1>Collections and refunds</h1><p className="lede">Record cash, check, or external terminal payments. Hosted card payments arrive through signed idempotent webhooks.</p></div>
       <div className="card stack">
         <h2>Uncollected reservations</h2>
         <div className="table-wrap"><table><thead><tr><th>When</th><th>Customer</th><th>Quoted</th><th>Outstanding</th><th>Record payment</th></tr></thead><tbody>

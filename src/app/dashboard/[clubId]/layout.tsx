@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getMembership, requireUser } from "@/lib/auth";
 import { getClubById } from "@/lib/db/tenancy";
 import { signOut } from "@/server/actions/auth";
+import { BallMark } from "@/components/BrandLogo";
+import { SidebarNav } from "@/components/SidebarNav";
 
 export default async function ClubDashboardLayout({ children, params }: { children: React.ReactNode; params: Promise<{ clubId: string }> }) {
   const { clubId } = await params;
@@ -11,7 +13,7 @@ export default async function ClubDashboardLayout({ children, params }: { childr
   if (!membership) notFound();
   const club = await getClubById(clubId);
   if (!club) notFound();
-  const items = [
+  const items: Array<[string, string]> = [
     ["Overview", `/dashboard/${clubId}`],
     ["Site builder", `/dashboard/${clubId}/site`],
     ["Content", `/dashboard/${clubId}/content`],
@@ -24,15 +26,13 @@ export default async function ClubDashboardLayout({ children, params }: { childr
   return (
     <div className="dashboard-layout">
       <aside className="sidebar">
-        <Link href="/dashboard" className="logo-lockup" style={{ color: "white" }}><span className="logo-ball" /> Courtier</Link>
+        <Link href="/dashboard" className="logo-lockup"><BallMark size={26} /> Courtier</Link>
         <div className="club-name">{club.name}</div>
-        <div className="pill yellow" style={{ marginBottom: 16 }}>{membership.role.replace("_", " ")}</div>
-        <nav className="stack" style={{ gap: 2 }}>
-          {items.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}
-        </nav>
-        <div style={{ marginTop: 28 }}>
-          <Link href={`/clubs/${club.slug}`} target="_blank">Public site ↗</Link>
-          <form action={signOut} style={{ marginTop: 12 }}><button className="button secondary small" type="submit">Sign out</button></form>
+        <div className="role-row"><span className="pill yellow">{membership.role.replace("_", " ")}</span></div>
+        <SidebarNav items={items} />
+        <div className="sidebar-foot">
+          <Link href={`/clubs/${club.slug}`} target="_blank">View public site ↗</Link>
+          <form action={signOut}><button className="button small" type="submit" style={{ background: "rgba(255,255,255,0.1)", boxShadow: "none", border: "1px solid rgba(255,255,255,0.16)" }}>Sign out</button></form>
         </div>
       </aside>
       <main className="dashboard-main">{children}</main>

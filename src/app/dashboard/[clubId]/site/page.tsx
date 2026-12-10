@@ -28,7 +28,7 @@ export default async function SiteBuilder({ params }: { params: Promise<{ clubId
   return (
     <div className="stack">
       <div className="page-title spread">
-        <div><span className="eyebrow">Site builder</span><h1 style={{ fontSize: 46 }}>Branded public site</h1><p className="lede">Edit draft content safely, preview it privately, then publish an immutable public version.</p></div>
+        <div><span className="eyebrow">Site builder</span><h1>Branded public site</h1><p className="lede">Edit draft content safely, preview it privately, then publish an immutable public version.</p></div>
         <div className="row">
           <Link className="button secondary" href={`/dashboard/${clubId}/preview`} target="_blank">Preview draft</Link>
           <form action={publishSiteAction}><input type="hidden" name="clubId" value={clubId} /><button className="button" type="submit">Publish</button></form>

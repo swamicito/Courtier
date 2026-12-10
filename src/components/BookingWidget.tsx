@@ -158,7 +158,7 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
                   </div>
                   <button className="button" type="button" disabled={loading || !customerName || !customerEmail} onClick={createHold}>Hold this court</button>
                 </div>
-              ) : <p className="muted">Select a green start time to continue.</p>}
+              ) : <p className="muted">Select an available start time to continue.</p>}
             </div>
           ) : (
             <div className="tenant-card stack">

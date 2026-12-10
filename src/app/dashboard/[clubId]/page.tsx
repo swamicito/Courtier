@@ -20,7 +20,7 @@ export default async function ClubOverview({ params, searchParams }: { params: P
       <div className="page-title spread">
         <div>
           <span className="eyebrow">Dashboard</span>
-          <h1 style={{ fontSize: 48 }}>{club.name}</h1>
+          <h1>{club.name}</h1>
           <p className="lede">Publish content, operate court inventory, track payments, and fulfill pickup orders.</p>
         </div>
         <form action={publishSiteAction}><input type="hidden" name="clubId" value={clubId} /><button className="button" type="submit">Publish current draft</button></form>

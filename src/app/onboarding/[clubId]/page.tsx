@@ -6,6 +6,7 @@ import { getDraftSiteContent } from "@/lib/services/content";
 import { getCourts, getRateBands } from "@/lib/services/schedule";
 import { applyBrandAction, publishSiteAction, uploadAssetAction } from "@/server/actions/content";
 import { StatefulForm } from "@/components/StatefulForm";
+import { BallMark } from "@/components/BrandLogo";
 
 export default async function Onboarding({ params, searchParams }: { params: Promise<{ clubId: string }>; searchParams: Promise<{ step?: string }> }) {
   const { clubId } = await params;
@@ -22,7 +23,7 @@ export default async function Onboarding({ params, searchParams }: { params: Pro
 
   return (
     <main className="platform-shell">
-      <nav className="platform-nav"><Link href="/" className="logo-lockup"><span className="logo-ball" /> Courtier</Link></nav>
+      <nav className="platform-nav"><Link href="/" className="logo-lockup"><BallMark size={28} /> Courtier</Link></nav>
       <section className="container stack" style={{ padding: "42px 0 80px" }}>
         <div className="spread">
           <div>

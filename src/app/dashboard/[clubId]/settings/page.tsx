@@ -25,7 +25,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ clubI
   ]);
   return (
     <div className="stack">
-      <div className="page-title"><span className="eyebrow">Owner settings</span><h1 style={{ fontSize: 46 }}>Club operations setup</h1><p className="lede">One shared source for hours, rates, contacts, booking rules, staff, and payment settings.</p></div>
+      <div className="page-title"><span className="eyebrow">Owner settings</span><h1>Club operations setup</h1><p className="lede">One shared source for hours, rates, contacts, booking rules, staff, and payment settings.</p></div>
 
       <div className="card stack"><h2>Club identity and contact</h2>
         <StatefulForm action={updateClubIdentityAction} className="form-grid" submitLabel="Save identity">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { membershipsForUser, requireUser } from "@/lib/auth";
 import { signOut } from "@/server/actions/auth";
+import { BallMark } from "@/components/BrandLogo";
 
 export default async function Dashboard() {
   const user = await requireUser();
@@ -8,7 +9,7 @@ export default async function Dashboard() {
   return (
     <main className="platform-shell" style={{ minHeight: "100vh" }}>
       <nav className="platform-nav">
-        <Link href="/" className="logo-lockup"><span className="logo-ball" /> Courtier</Link>
+        <Link href="/" className="logo-lockup"><BallMark size={28} /> Courtier</Link>
         <div className="nav-links">
           <span className="muted small">{user.email}</span>
           <form action={signOut}><button className="button secondary small" type="submit">Sign out</button></form>
@@ -18,7 +19,7 @@ export default async function Dashboard() {
         <div className="spread">
           <div>
             <span className="eyebrow">Clubs</span>
-            <h1 style={{ fontSize: 52 }}>Your clubs</h1>
+            <h1>Your clubs</h1>
           </div>
           <Link className="button" href="/onboarding/new">Create a club</Link>
         </div>

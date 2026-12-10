@@ -20,7 +20,7 @@ export default async function ContentManager({ params }: { params: Promise<{ clu
   const [posts, programs, announcements] = await Promise.all([listPosts(clubId), listPrograms(clubId), listAnnouncements(clubId)]);
   return (
     <div className="stack">
-      <div className="page-title"><span className="eyebrow">Content</span><h1 style={{ fontSize: 46 }}>Posts, programs, and announcements</h1><p className="lede">Structured forms write draft or published content. Failed validation returns the typed values so staff do not lose work.</p></div>
+      <div className="page-title"><span className="eyebrow">Content</span><h1>Posts, programs, and announcements</h1><p className="lede">Structured forms write draft or published content. Failed validation returns the typed values so staff do not lose work.</p></div>
 
       <div className="card stack">
         <h2>New club update</h2>

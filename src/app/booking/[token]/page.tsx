@@ -27,7 +27,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <section className="narrow" style={{ padding: "60px 0" }}>
         <div className="card stack">
           <span className="eyebrow">Secure reservation link</span>
-          <h1 style={{ fontSize: 46 }}>{reservation.club_name}</h1>
+          <h1>{reservation.club_name}</h1>
           {queryParams.checkout === "success" ? <div className="form-message ok">Payment checkout returned successfully. If you paid by card, confirmation appears after the signed webhook is processed.</div> : null}
           {queryParams.cancel === "cancelled" ? <div className="form-message ok">This reservation has been cancelled.</div> : null}
           {queryParams.cancel === "requested" ? <div className="form-message ok">Cancellation was requested. The club will review it because the cutoff has passed.</div> : null}
