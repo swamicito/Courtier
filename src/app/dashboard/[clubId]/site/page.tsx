@@ -54,6 +54,7 @@ export default async function SiteBuilder({ params }: { params: Promise<{ clubId
           <StatefulForm action={applyBrandAction} className="form-grid" submitLabel="Save brand draft">
             <>
                 <input type="hidden" name="clubId" value={clubId} />
+                <div className="field"><label>Site theme</label><select name="theme" defaultValue={content.theme}><option value="classic">Classic Club</option><option value="noir-open">Noir Open — cinematic dark</option><option value="club-blanc">Club Blanc — quiet luxury (coming soon)</option><option value="hard-court">Hard Court — bold athletic (coming soon)</option><option value="grass-court">Grass Court — heritage prestige (coming soon)</option></select></div>
                 <div className="field"><label>Visual preset</label><select name="preset" defaultValue={content.preset}><option value="classic">Classic Club</option><option value="modern">Modern Performance</option><option value="coastal">Coastal Racquet</option></select></div>
                 <div className="field"><label>Logo asset ID</label><input name="logoAssetId" defaultValue={content.brand.logoAssetId || ""} /></div>
                 <div className="field"><label>Primary</label><input type="color" name="primary" defaultValue={content.brand.primary} /></div>

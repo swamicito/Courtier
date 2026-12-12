@@ -5,6 +5,7 @@ import type { Club, SiteContent } from "@/lib/types";
 import type { loadSiteData } from "@/lib/services/public-site";
 import { BallMark, CourtMark } from "@/components/BrandLogo";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
+import { NoirHomePage, NoirRatesPage, NoirAdultProgramsPage, NoirJuniorProgramsPage, NoirUpdatesPage, NoirContactPage, NoirShopPageShell } from "@/themes/noir/NoirOpen";
 
 type SiteData = Awaited<ReturnType<typeof loadSiteData>>;
 
@@ -221,6 +222,7 @@ function ContactSection({ club, data }: { club: Club; data: SiteData }) {
 }
 
 export function HomePage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  if (content.theme === "noir-open") return <NoirHomePage club={club} content={content} data={data} preview={preview} />;
   const sections = new Map(content.sections.filter((s) => s.visible).map((s) => [s.id, s]));
   const heroImage = assetUrl(content.hero.imageAssetId);
   const heroVideoAsset = content.hero.videoAssetId ? data.assets[content.hero.videoAssetId] : undefined;
@@ -283,20 +285,26 @@ export function HomePage({ club, content, data, preview = false }: { club: Club;
 }
 
 export function RatesPage({ club, content, data, children, preview = false }: { club: Club; content: SiteContent; data: SiteData; children?: React.ReactNode; preview?: boolean }) {
+  if (content.theme === "noir-open") return <NoirRatesPage club={club} content={content} data={data} preview={preview}>{children}</NoirRatesPage>;
   return <TenantShell club={club} content={content} preview={preview}><RatesSection club={club} content={content} data={data} link={false} />{children}</TenantShell>;
 }
 export function AdultProgramsPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  if (content.theme === "noir-open") return <NoirAdultProgramsPage club={club} content={content} data={data} preview={preview} />;
   return <TenantShell club={club} content={content} preview={preview}><section className="tenant-section" style={{ paddingBottom: 0 }}><p className="lede">{content.copy.adultProgramsIntro}</p></section><ProgramsSection data={data} audience="adult" /></TenantShell>;
 }
 export function JuniorProgramsPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  if (content.theme === "noir-open") return <NoirJuniorProgramsPage club={club} content={content} data={data} preview={preview} />;
   return <TenantShell club={club} content={content} preview={preview}><section className="tenant-section" style={{ paddingBottom: 0 }}><p className="lede">{content.copy.juniorProgramsIntro}</p></section><ProgramsSection data={data} audience="junior" /></TenantShell>;
 }
 export function UpdatesPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  if (content.theme === "noir-open") return <NoirUpdatesPage club={club} content={content} data={data} preview={preview} />;
   return <TenantShell club={club} content={content} preview={preview}><UpdatesSection data={data} /></TenantShell>;
 }
 export function ContactPage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
+  if (content.theme === "noir-open") return <NoirContactPage club={club} content={content} data={data} preview={preview} />;
   return <TenantShell club={club} content={content} preview={preview}><ContactSection club={club} data={data} /></TenantShell>;
 }
 export function ShopPageShell({ club, content, children, preview = false }: { club: Club; content: SiteContent; children: React.ReactNode; preview?: boolean }) {
+  if (content.theme === "noir-open") return <NoirShopPageShell club={club} content={content} preview={preview}>{children}</NoirShopPageShell>;
   return <TenantShell club={club} content={content} preview={preview}><section className="tenant-section" style={{ paddingBottom: 8 }}><span className="eyebrow">Pickup-only pro shop</span><h2 style={{ color: "var(--tenant-primary)" }}>Club shop</h2><p className="lede" style={{ marginTop: 8 }}>{content.copy.shopIntro}</p></section>{children}</TenantShell>;
 }

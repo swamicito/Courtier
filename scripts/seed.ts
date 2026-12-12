@@ -75,6 +75,7 @@ async function seedDemoTennis(ownerId: string) {
   draft.hero.headline = "Five indoor courts. One welcoming club.";
   draft.hero.subheadline = "DEMO DATA: book courts, join seasonal programs, and play year-round at Demo Tennis Club.";
   draft.copy.aboutBody = "DEMO DATA: Demo Tennis Club is a fictional independent club with five indoor hard courts, seasonal adult and junior programming, weekly contracts, private lessons, and a small pickup-only pro shop.";
+  draft.theme = "noir-open";
   await saveDraftSiteContent(club.id, draft, ownerId);
 
   const nextMonday = DateTime.now().setZone(club.timezone).plus({ weeks: 1 }).startOf("week").toISODate()!;

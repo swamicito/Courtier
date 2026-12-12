@@ -110,6 +110,7 @@ export async function applyBrandAction(_prev: ActionState, formData: FormData): 
     if (!draft) throw new Error("Draft content missing");
     const content = structuredClone(draft.content);
     content.preset = str(formData, "preset", "classic") as SiteContent["preset"];
+    content.theme = str(formData, "theme", "classic") as SiteContent["theme"];
     content.brand.primary = str(formData, "primary", content.brand.primary);
     content.brand.accent = str(formData, "accent", content.brand.accent);
     content.brand.background = str(formData, "background", content.brand.background);
@@ -125,7 +126,7 @@ export async function applyBrandAction(_prev: ActionState, formData: FormData): 
     revalidatePath(`/dashboard/${clubId}/site`);
     return ok("Brand settings saved to draft");
   } catch (error) {
-    return fail(error, formData, ["preset", "primary", "accent", "background", "text", "logoAssetId", "heroImageAssetId", "heroVideoAssetId", "photoAssetIds"]);
+    return fail(error, formData, ["theme", "preset", "primary", "accent", "background", "text", "logoAssetId", "heroImageAssetId", "heroVideoAssetId", "photoAssetIds"]);
   }
 }
 
