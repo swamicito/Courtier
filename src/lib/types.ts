@@ -10,7 +10,8 @@ export type Permission =
   | "content:edit"
   | "reservations:manage"
   | "payments:manage"
-  | "shop:manage";
+  | "shop:manage"
+  | "analytics:view";
 
 export const permissionsByRole: Record<Role, Permission[]> = {
   owner: [
@@ -21,9 +22,10 @@ export const permissionsByRole: Record<Role, Permission[]> = {
     "content:edit",
     "reservations:manage",
     "payments:manage",
-    "shop:manage"
+    "shop:manage",
+    "analytics:view"
   ],
-  front_desk: ["reservations:manage", "payments:manage", "shop:manage"],
+  front_desk: ["reservations:manage", "payments:manage", "shop:manage", "analytics:view"],
   content_editor: ["site:edit", "content:edit"]
 };
 
@@ -51,6 +53,7 @@ export const siteContentSchema = z.object({
     headline: z.string().max(140).default("Tennis, all year round."),
     subheadline: z.string().max(280).default("Indoor courts, welcoming programs, and easy reservations."),
     imageAssetId: z.string().uuid().nullable().default(null),
+    videoAssetId: z.string().uuid().nullable().default(null),
     ctaLabel: z.string().max(50).default("Book a court")
   }),
   sections: z.array(siteSectionSchema).min(1).default([

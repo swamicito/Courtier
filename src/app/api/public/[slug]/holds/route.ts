@@ -4,6 +4,7 @@ import { getClubBySlug } from "@/lib/db/tenancy";
 import { getPublishedSiteContent } from "@/lib/services/content";
 import { createBookingHold } from "@/lib/services/bookings";
 import { getPaymentSettings } from "@/lib/services/payments";
+import { recordRequestAnalyticsEvent } from "@/lib/services/analytics";
 
 const bodySchema = z.object({
   courtId: z.string().uuid(),
@@ -11,7 +12,8 @@ const bodySchema = z.object({
   endsAt: z.string().datetime(),
   customerName: z.string().min(1).max(120),
   customerEmail: z.string().email(),
-  customerPhone: z.string().max(40).optional().default("")
+  customerPhone: z.string().max(40).optional().default(""),
+  analyticsSessionId: z.string().max(80).optional().default("")
 });
 
 export async function POST(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
@@ -31,6 +33,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
       customerName: body.customerName,
       customerEmail: body.customerEmail,
       customerPhone: body.customerPhone
+    });
+    await recordRequestAnalyticsEvent(request, {
+      clubId: club.id,
+      eventType: "hold_created",
+      path: "/court-rentals",
+      sessionId: body.analyticsSessionId || `hold-${result.hold.id}`
     });
     const settings = await getPaymentSettings(club.id);
     return NextResponse.json({

@@ -196,6 +196,17 @@ input[type="date"], input[type="time"], input[type="number"] {
 .form-message { border-radius: var(--radius-sm); padding: 11px 14px; font-size: 14px; font-weight: 650; border: 1px solid transparent; }
 .form-message.ok { background: #e0f3e5; color: #14603c; border-color: #bfe0c8; }
 .form-message.error { background: #fbe7e3; color: #96352a; border-color: #efc9c1; }
+.asset-upload code { overflow-wrap: anywhere; font-size: 12px; }
+.upload-progress {
+  position: relative; overflow: hidden; display: grid; gap: 6px;
+  padding: 10px 12px; border-radius: var(--radius-sm); background: #f0ecdf; border: 1px solid var(--line-soft);
+}
+.upload-progress-bar {
+  position: absolute; inset: 0 auto 0 0; width: 0;
+  background: linear-gradient(90deg, rgba(217, 242, 79, 0.42), rgba(20, 60, 38, 0.18));
+  transition: width 0.25s ease;
+}
+.upload-progress .small { position: relative; z-index: 1; }
 
 /* ============================================================
    PLATFORM (marketing + onboarding + signin)
@@ -332,6 +343,18 @@ th { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-s
 tr:last-child td { border-bottom: 0; }
 tbody tr { transition: background 0.15s ease; }
 tbody tr:hover { background: #faf8f0; }
+.metric-value { font-family: var(--font-serif); font-size: clamp(30px, 3vw, 42px); font-weight: 560; color: var(--brand); margin: 7px 0 3px; }
+.funnel-row { display: grid; gap: 6px; }
+.funnel-track { height: 9px; overflow: hidden; border-radius: 999px; background: #ece7d8; }
+.funnel-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--brand), #4f875f); }
+.analytics-chart { width: 100%; height: auto; min-height: 150px; overflow: visible; }
+.chart-axis { stroke: var(--line); stroke-width: 1; }
+.chart-pageviews, .chart-visitors { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 4; }
+.chart-pageviews { stroke: var(--brand); }
+.chart-visitors { stroke: #b2c731; stroke-width: 3; }
+.legend { display: inline-block; width: 22px; height: 4px; border-radius: 4px; margin-left: 8px; }
+.legend.pageviews { background: var(--brand); margin-left: 0; }
+.legend.visitors { background: #b2c731; }
 
 /* staff calendar */
 .calendar-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
@@ -401,7 +424,7 @@ tbody tr:hover { background: #faf8f0; }
 }
 .tenant-hero-art .court-lines-art { position: absolute; inset: 0; width: 100%; height: 100%; color: rgba(255, 255, 255, 0.3); }
 .tenant-hero-art .court-ball { position: absolute; width: 15%; aspect-ratio: 1; left: 60%; top: 20%; --ball-fill: var(--tenant-accent); --ball-stroke: color-mix(in srgb, var(--tenant-primary), black 30%); filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.3)); animation: ball-drift 7s ease-in-out infinite; }
-.tenant-hero-art img.hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tenant-hero-art img.hero-photo, .tenant-hero-art video.hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tenant-hero-art .hero-art-caption { position: absolute; left: 24px; bottom: 20px; right: 24px; font-family: var(--font-serif); font-style: italic; font-size: 16px; color: rgba(255,255,255,0.75); z-index: 2; }
 
 /* sections */
@@ -439,7 +462,7 @@ tbody tr:hover { background: #faf8f0; }
   background:
     linear-gradient(150deg, color-mix(in srgb, var(--tenant-primary), white 8%), color-mix(in srgb, var(--tenant-primary), black 18%));
 }
-.photo-tile img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; transition: transform 0.7s var(--ease); }
+.photo-tile img, .photo-tile video { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; transition: transform 0.7s var(--ease); background: #0c2818; }
 .photo-tile:hover img { transform: scale(1.04); }
 .photo-tile.no-image::after {
   content: "Demo club photo"; position: absolute; left: 18px; bottom: 15px;

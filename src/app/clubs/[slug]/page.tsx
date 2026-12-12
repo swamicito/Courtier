@@ -12,6 +12,6 @@ export default async function ClubHome({ params }: { params: Promise<{ slug: str
   if (!club) notFound();
   const published = await getPublishedSiteContent(club.id);
   if (!published) notFound();
-  const data = await loadSiteData(club, false);
+  const data = await loadSiteData(club, false, published.content);
   return <HomePage club={club} content={published.content} data={data} />;
 }

@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { many, one, query, transaction, isUniqueViolation } from "@/lib/db";
 import type { CourtEvent } from "@/lib/types";
 import { convertHoldToReservation, markHoldExpired } from "@/lib/services/bookings";
+import { recordStripeBookingConfirmed } from "@/lib/services/analytics";
 
 export type PaymentRow = {
   id: string;
@@ -139,6 +140,7 @@ export async function createCourtCheckoutSession(input: {
   clubName: string;
   hold: CourtEvent;
   guestToken: string;
+  analyticsSessionId?: string;
 }) {
   const settings = await getPaymentSettings(input.clubId);
   if (!settings?.stripe_enabled) throw new Error("Stripe is not enabled for this club");
@@ -170,13 +172,15 @@ export async function createCourtCheckoutSession(input: {
       metadata: {
         type: "court_booking",
         club_id: input.clubId,
-        hold_id: input.hold.id
+        hold_id: input.hold.id,
+        ...(input.analyticsSessionId ? { analytics_session_id: input.analyticsSessionId } : {})
       }
     },
     metadata: {
       type: "court_booking",
       club_id: input.clubId,
-      hold_id: input.hold.id
+      hold_id: input.hold.id,
+      ...(input.analyticsSessionId ? { analytics_session_id: input.analyticsSessionId } : {})
     }
   });
   if (!session.url) throw new Error("Stripe did not return a hosted checkout URL");
@@ -225,6 +229,7 @@ export async function processStripeEvent(event: Stripe.Event) {
       await client.query("SELECT id FROM court_events WHERE id = $1 FOR UPDATE", [hold.id]);
     });
     await convertHoldToReservation({ holdId: hold.id, clubId });
+    await recordStripeBookingConfirmed({ clubId, holdId: hold.id, sessionId: session.metadata?.analytics_session_id || undefined });
     await insertStripePaymentIdempotently({
       clubId,
       courtEventId: hold.id,

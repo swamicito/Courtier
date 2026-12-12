@@ -16,6 +16,8 @@ import { createClubWithOwner, getPublishedSiteContent, publishClubSite } from ".
 import { upsertRateBand } from "../src/lib/services/operations";
 import { handleStripeWebhook, recordManualPayment, stripeWebhookTestSignature } from "../src/lib/services/payments";
 import { createProductOrder, expireProductOrders, markOrderCollected, markOrderPaid, markOrderReady, upsertProduct } from "../src/lib/services/shop";
+import { confirmUploadedAsset, createUploadTarget, MAX_VIDEO_UPLOAD_BYTES, putObject, saveAsset, verifyLocalUploadToken } from "../src/lib/storage";
+import { getAnalyticsDashboard, recordStripeBookingConfirmed } from "../src/lib/services/analytics";
 import type { User } from "../src/lib/types";
 
 beforeAll(async () => {
@@ -318,5 +320,146 @@ describe("pickup pro shop inventory", () => {
     await markOrderReady(fulfillment.order.id, fixture.club.id, fixture.ownerId);
     const collected = await markOrderCollected(fulfillment.order.id, fixture.club.id, fixture.ownerId);
     expect(collected.status).toBe("collected");
+  });
+});
+
+describe("media asset uploads", () => {
+  it("confirms a direct video upload with real object size, metadata, and poster ownership", async () => {
+    const fixture = await createFixtureClub({ slug: "video-club", ownerEmail: "video@example.test" });
+    const videoBytes = Buffer.from("fake-mp4-test-bytes");
+    const target = await createUploadTarget({
+      clubId: fixture.club.id,
+      filename: "facility tour.mp4",
+      contentType: "video/mp4",
+      byteSize: videoBytes.byteLength
+    });
+    expect(target.mode).toBe("local");
+    const token = target.uploadUrl.split("/").pop()!;
+    const payload = verifyLocalUploadToken(token);
+    expect(payload?.byteSize).toBe(videoBytes.byteLength);
+    expect(payload?.contentType).toBe("video/mp4");
+    await putObject(payload!.storageKey, videoBytes, "video/mp4");
+
+    const poster = await saveAsset({
+      clubId: fixture.club.id,
+      file: new File([new Uint8Array([137, 80, 78, 71])], "poster.png", { type: "image/png" }),
+      purpose: "video-poster",
+      createdBy: fixture.ownerId
+    });
+
+    const asset = await confirmUploadedAsset({
+      clubId: fixture.club.id,
+      storageKey: payload!.storageKey,
+      filename: "facility tour.mp4",
+      contentType: "video/mp4",
+      byteSize: videoBytes.byteLength,
+      purpose: "site",
+      createdBy: fixture.ownerId,
+      width: 1920,
+      height: 1080,
+      durationSeconds: 42.5,
+      posterAssetId: poster.id
+    });
+    expect(asset.kind).toBe("video");
+    expect(asset.visibility).toBe("private");
+    expect(asset.poster_asset_id).toBe(poster.id);
+    expect(Number(asset.duration_seconds)).toBeCloseTo(42.5);
+
+    const other = await createFixtureClub({ slug: "video-other", ownerEmail: "videoother@example.test" });
+    await expect(confirmUploadedAsset({
+      clubId: other.club.id,
+      storageKey: payload!.storageKey,
+      filename: "stolen.mp4",
+      contentType: "video/mp4",
+      byteSize: videoBytes.byteLength,
+      purpose: "site",
+      createdBy: other.ownerId
+    })).rejects.toThrow("belong to this club");
+  });
+
+  it("enforces the 200 MB video cap at upload intent time", async () => {
+    const fixture = await createFixtureClub({ slug: "video-cap", ownerEmail: "videocap@example.test" });
+    await expect(createUploadTarget({
+      clubId: fixture.club.id,
+      filename: "too-big.mp4",
+      contentType: "video/mp4",
+      byteSize: MAX_VIDEO_UPLOAD_BYTES + 1
+    })).rejects.toThrow("200 MB");
+    await expect(createUploadTarget({
+      clubId: fixture.club.id,
+      filename: "evil.exe",
+      contentType: "application/x-msdownload",
+      byteSize: 1000
+    })).rejects.toThrow("Only");
+  });
+});
+
+describe("marketing analytics", () => {
+  async function insertEvent(input: {
+    clubId: string;
+    eventType: string;
+    path?: string;
+    sessionId?: string;
+    visitorHash?: string;
+    minutesAgo?: number;
+    durationMs?: number | null;
+    referrer?: string;
+    utmSource?: string;
+    deviceType?: string;
+  }) {
+    await query(
+      `INSERT INTO analytics_events(club_id,event_type,path,referrer,utm_source,device_type,visitor_hash,session_id,duration_ms,created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now() - ($10::int * interval '1 minute'))`,
+      [
+        input.clubId,
+        input.eventType,
+        input.path || "/",
+        input.referrer || "",
+        input.utmSource || "",
+        input.deviceType || "mobile",
+        input.visitorHash || "visitor-1",
+        input.sessionId || "session-1",
+        input.durationMs ?? null,
+        input.minutesAgo ?? 60
+      ]
+    );
+  }
+
+  it("aggregates visitors, sessions, top pages, and the booking funnel per club", async () => {
+    const fixture = await createFixtureClub({ slug: "analytics-club", ownerEmail: "analytics@example.test" });
+    const other = await createFixtureClub({ slug: "analytics-other", ownerEmail: "analyticsother@example.test" });
+    const base = { clubId: fixture.club.id, sessionId: "session-abc-1", visitorHash: "hash-1" };
+    await insertEvent({ ...base, eventType: "pageview", path: "/", minutesAgo: 30 });
+    await insertEvent({ ...base, eventType: "pageview", path: "/court-rentals", minutesAgo: 28, referrer: "https://google.com/search", utmSource: "google" });
+    await insertEvent({ ...base, eventType: "availability_check", path: "/court-rentals", minutesAgo: 27 });
+    await insertEvent({ ...base, eventType: "hold_created", path: "/court-rentals", minutesAgo: 26 });
+    await insertEvent({ ...base, eventType: "booking_confirmed", path: "/court-rentals", minutesAgo: 25 });
+    await insertEvent({ ...base, eventType: "engagement", path: "/", minutesAgo: 20, durationMs: 8 * 60_000 });
+    await insertEvent({ clubId: other.club.id, eventType: "pageview", path: "/", sessionId: "session-other-1", visitorHash: "hash-other" });
+
+    const dashboard = await getAnalyticsDashboard(fixture.club.id, 30, fixture.club.timezone);
+    expect(dashboard.summary.pageviews).toBe(2);
+    expect(dashboard.summary.visitors).toBe(1);
+    expect(dashboard.summary.sessions).toBe(1);
+    expect(dashboard.summary.bounceRate).toBe(0);
+    expect(dashboard.summary.averageSessionDurationMs).toBeGreaterThan(0);
+    expect(dashboard.funnel).toEqual({ courtRentalsViews: 1, availabilityChecks: 1, holdsCreated: 1, bookingsConfirmed: 1 });
+    expect(dashboard.topPages[0].path).toBeDefined();
+    expect(dashboard.referrers.some((row) => row.referrer.includes("google.com"))).toBe(true);
+    expect(dashboard.timeseries).toHaveLength(30);
+
+    const otherDashboard = await getAnalyticsDashboard(other.club.id, 30, other.club.timezone);
+    expect(otherDashboard.summary.pageviews).toBe(1);
+    expect(otherDashboard.funnel.courtRentalsViews).toBe(0);
+  });
+
+  it("records stripe-confirmed bookings into the funnel with a stable fallback session", async () => {
+    const fixture = await createFixtureClub({ slug: "analytics-stripe", ownerEmail: "analyticstripe@example.test" });
+    await recordStripeBookingConfirmed({ clubId: fixture.club.id, holdId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" });
+    const row = await one<{ event_type: string; session_id: string }>(
+      "SELECT event_type, session_id FROM analytics_events WHERE club_id=$1 AND event_type='booking_confirmed'",
+      [fixture.club.id]
+    );
+    expect(row?.session_id).toBe("hold-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
   });
 });

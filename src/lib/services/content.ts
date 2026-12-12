@@ -32,6 +32,7 @@ export function defaultSiteContent(club: Partial<Club>): SiteContent {
         club.hero_subheadline ||
         "Reserve indoor courts, join expert-led programs, and stay connected with club updates.",
       imageAssetId: null,
+      videoAssetId: null,
       ctaLabel: "Book a court"
     },
     sections: [
@@ -189,11 +190,22 @@ export async function saveDraftSiteContent(clubId: string, content: unknown, use
   return transaction(async (client) => {
     const assetIds = Array.from(collectUuids(parsed));
     if (assetIds.length > 0) {
-      const owned = await client.query<{ count: string }>(
-        "SELECT count(*) FROM assets WHERE club_id=$1 AND id = ANY($2::uuid[])",
+      const owned = await client.query<{ id: string; kind: string }>(
+        "SELECT id, kind FROM assets WHERE club_id=$1 AND id = ANY($2::uuid[])",
         [clubId, assetIds]
       );
-      if (Number(owned.rows[0]?.count || 0) !== assetIds.length) throw new Error("Referenced files must belong to this club");
+      if (owned.rows.length !== assetIds.length) throw new Error("Referenced files must belong to this club");
+      const kinds = new Map(owned.rows.map((asset) => [asset.id, asset.kind]));
+      for (const [id, label] of [
+        [parsed.brand.logoAssetId, "Logo"],
+        [parsed.hero.imageAssetId, "Hero image"]
+      ] as const) {
+        if (id && kinds.get(id) !== "image") throw new Error(`${label} must be an image asset`);
+      }
+      if (parsed.hero.videoAssetId && kinds.get(parsed.hero.videoAssetId) !== "video") throw new Error("Hero video must be a video asset");
+      for (const id of parsed.brand.photoAssetIds) {
+        if (!["image", "video"].includes(kinds.get(id) || "")) throw new Error("Facility media entries must be image or video assets");
+      }
     }
     const existing = await client.query<{ id: string }>(
       "SELECT id FROM site_contents WHERE club_id = $1 AND status = 'draft' FOR UPDATE",
@@ -235,7 +247,12 @@ export async function publishClubSite(clubId: string, userId: string) {
     );
     const assetIds = Array.from(collectUuids(parsed));
     if (assetIds.length > 0) {
-      await client.query("UPDATE assets SET visibility = 'public' WHERE club_id = $1 AND id = ANY($2::uuid[])", [clubId, assetIds]);
+      const posters = await client.query<{ poster_asset_id: string }>(
+        "SELECT poster_asset_id FROM assets WHERE club_id = $1 AND id = ANY($2::uuid[]) AND poster_asset_id IS NOT NULL",
+        [clubId, assetIds]
+      );
+      const publishIds = Array.from(new Set(assetIds.concat(posters.rows.map((row) => row.poster_asset_id))));
+      await client.query("UPDATE assets SET visibility = 'public' WHERE club_id = $1 AND id = ANY($2::uuid[])", [clubId, publishIds]);
     }
     await client.query("UPDATE clubs SET onboarding_completed_at = COALESCE(onboarding_completed_at, now()), onboarding_step = 4, updated_at = now() WHERE id = $1", [clubId]);
     await client.query(
@@ -267,8 +284,9 @@ export async function upsertPost(input: {
   status: "draft" | "published" | "archived";
 }) {
   if (input.imageAssetId) {
-    const asset = await one("SELECT id FROM assets WHERE id = $1 AND club_id = $2", [input.imageAssetId, input.clubId]);
+    const asset = await one<{ id: string; kind: string }>("SELECT id, kind FROM assets WHERE id = $1 AND club_id = $2", [input.imageAssetId, input.clubId]);
     if (!asset) throw new Error("Image does not belong to this club");
+    if (asset.kind !== "image") throw new Error("Post image must be an image asset");
   }
   const publishedAt = input.status === "published" ? new Date() : null;
   const result = input.id

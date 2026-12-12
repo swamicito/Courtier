@@ -4,6 +4,7 @@ import { minutesToTime } from "@/lib/time";
 import type { Club, SiteContent } from "@/lib/types";
 import type { loadSiteData } from "@/lib/services/public-site";
 import { BallMark, CourtMark } from "@/components/BrandLogo";
+import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 
 type SiteData = Awaited<ReturnType<typeof loadSiteData>>;
 
@@ -12,6 +13,10 @@ const dayNamesFull = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
 
 function assetUrl(id: string | null | undefined) {
   return id ? `/api/files/${id}` : null;
+}
+
+function posterUrl(asset: { poster_asset_id: string | null } | undefined) {
+  return asset?.poster_asset_id ? assetUrl(asset.poster_asset_id) : null;
 }
 
 export function TenantShell({
@@ -36,7 +41,7 @@ export function TenantShell({
   const logo = assetUrl(content.brand.logoAssetId);
   return (
     <div className="tenant-site" style={style}>
-      {preview ? <div className="tenant-preview-bar">Private draft preview — unpublished changes are not visible to the public.</div> : null}
+      {preview ? <div className="tenant-preview-bar">Private draft preview — unpublished changes are not visible to the public.</div> : <AnalyticsTracker slug={club.slug} />}
       <nav className="tenant-nav">
         <Link className="tenant-brand" href={base}>
           {logo ? <img src={logo} alt="" /> : <BallMark size={30} />}
@@ -151,15 +156,25 @@ function ProgramsSection({ data, audience }: { data: SiteData; audience?: "adult
   );
 }
 
-function PhotosSection({ content }: { content: SiteContent }) {
-  const photos = content.brand.photoAssetIds;
+function PhotosSection({ content, data }: { content: SiteContent; data: SiteData }) {
+  const mediaAssetIds = content.brand.photoAssetIds;
   return (
     <section className="tenant-section">
       <div className="section-head"><div><span className="eyebrow">The facility</span><h2>Inside the club</h2></div></div>
       <div className="photo-grid">
-        {(photos.length ? photos : [null, null, null]).slice(0, 6).map((id, index) => (
-          <div className={`photo-tile ${id ? "" : "no-image"}`} key={id || index}>{id ? <img src={`/api/files/${id}`} alt="Club facility" /> : null}</div>
-        ))}
+        {(mediaAssetIds.length ? mediaAssetIds : [null, null, null]).slice(0, 6).map((id, index) => {
+          const asset = id ? data.assets[id] : undefined;
+          const isVideo = asset?.kind === "video";
+          return (
+            <div className={`photo-tile ${id ? "" : "no-image"}`} key={id || index}>
+              {id ? isVideo ? (
+                <video src={`/api/files/${id}`} poster={posterUrl(asset) || undefined} controls preload="none" playsInline aria-label="Club facility video">
+                  Your browser does not support the video tag.
+                </video>
+              ) : <img src={`/api/files/${id}`} alt="Club facility" loading="lazy" /> : null}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -208,6 +223,9 @@ function ContactSection({ club, data }: { club: Club; data: SiteData }) {
 export function HomePage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
   const sections = new Map(content.sections.filter((s) => s.visible).map((s) => [s.id, s]));
   const heroImage = assetUrl(content.hero.imageAssetId);
+  const heroVideoAsset = content.hero.videoAssetId ? data.assets[content.hero.videoAssetId] : undefined;
+  const heroVideo = assetUrl(content.hero.videoAssetId);
+  const heroPoster = posterUrl(heroVideoAsset) || heroImage;
   const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
   const ordered = content.sections.filter((s) => s.visible).map((s) => s.id);
   return (
@@ -227,7 +245,21 @@ export function HomePage({ club, content, data, preview = false }: { club: Club;
                 </div>
               </div>
               <div className="tenant-hero-art rise rise-2">
-                {heroImage ? <img className="hero-photo" src={heroImage} alt="Club courts" /> : (
+                {heroVideo ? (
+                  <video
+                    className="hero-video"
+                    src={heroVideo}
+                    poster={heroPoster || undefined}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="metadata"
+                    aria-label="Club facility video"
+                  >
+                    Your browser does not support the video tag.
+                  </video>
+                ) : heroImage ? <img className="hero-photo" src={heroImage} alt="Club courts" /> : (
                   <>
                     <CourtMark className="court-lines-art" />
                     <div className="court-ball"><BallMark size={110} /></div>
@@ -241,7 +273,7 @@ export function HomePage({ club, content, data, preview = false }: { club: Club;
         if (section === "rates") return <RatesSection key="rates" club={club} content={content} data={data} />;
         if (section === "programs") return <ProgramsSection key="programs" data={data} />;
         if (section === "announcements") return <AnnouncementSection key="announcements" data={data} />;
-        if (section === "photos") return <PhotosSection key="photos" content={content} />;
+        if (section === "photos") return <PhotosSection key="photos" content={content} data={data} />;
         if (section === "updates") return <UpdatesSection key="updates" data={data} home />;
         if (section === "contact") return <ContactSection key="contact" club={club} data={data} />;
         return null;

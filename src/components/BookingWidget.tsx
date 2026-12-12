@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatMoney } from "@/lib/money";
+import { analyticsSessionId } from "@/lib/analytics-client";
 
 type Slot = { startsAt: string; endsAt: string; display: string; priceCents: number };
 type CourtAvailability = { court: { id: string; name: string; surface: string; indoor: boolean }; slots: Slot[] };
@@ -32,7 +33,7 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/public/${slug}/availability?date=${encodeURIComponent(date)}&duration=${duration}`)
+    fetch(`/api/public/${slug}/availability?date=${encodeURIComponent(date)}&duration=${duration}&analyticsSession=${encodeURIComponent(analyticsSessionId())}`)
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || "Availability failed");
@@ -76,7 +77,8 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
           endsAt: selected.slot.endsAt,
           customerName,
           customerEmail,
-          customerPhone
+          customerPhone,
+          analyticsSessionId: analyticsSessionId()
         })
       });
       const body = await response.json();
@@ -97,7 +99,7 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
       const response = await fetch(`/api/public/${slug}/checkout`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ holdId: hold.holdId, guestToken: hold.guestToken, method })
+        body: JSON.stringify({ holdId: hold.holdId, guestToken: hold.guestToken, method, analyticsSessionId: analyticsSessionId() })
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Checkout failed");

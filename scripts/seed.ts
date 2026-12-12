@@ -197,6 +197,81 @@ async function seedRiverside(ownerId: string) {
   console.log("seeded riverside-racquet");
 }
 
+async function insertSeededAnalyticsEvent(input: {
+  clubId: string;
+  eventType: string;
+  path: string;
+  sessionId: string;
+  visitorHash: string;
+  createdAt: DateTime;
+  referrer?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  deviceType?: string;
+  country?: string;
+  durationMs?: number | null;
+}) {
+  await client.query(
+    `INSERT INTO analytics_events(
+      club_id,event_type,path,referrer,utm_source,utm_medium,utm_campaign,country,device_type,visitor_hash,session_id,duration_ms,created_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [
+      input.clubId,
+      input.eventType,
+      input.path,
+      input.referrer || "",
+      input.utmSource || "",
+      input.utmMedium || "",
+      input.utmCampaign || "",
+      input.country || "",
+      input.deviceType || "desktop",
+      input.visitorHash,
+      input.sessionId,
+      input.durationMs ?? null,
+      input.createdAt.toUTC().toJSDate()
+    ]
+  );
+}
+
+async function seedDemoAnalytics(clubId: string) {
+  const existing = await client.query("SELECT 1 FROM analytics_events WHERE club_id=$1 LIMIT 1", [clubId]);
+  if (existing.rows[0]) return;
+  const paths = ["/", "/programs/adult", "/programs/junior", "/updates", "/contact"];
+  const referrers = [
+    { referrer: "", utmSource: "", utmMedium: "", utmCampaign: "" },
+    { referrer: "https://google.com/search", utmSource: "", utmMedium: "", utmCampaign: "" },
+    { referrer: "https://instagram.com/demo tennis", utmSource: "instagram", utmMedium: "social", utmCampaign: "winter-programs" },
+    { referrer: "https://localnews.example/best-indoor-tennis", utmSource: "localnews", utmMedium: "referral", utmCampaign: "club-guide" }
+  ];
+  const now = DateTime.now().setZone("America/New_York");
+  for (let dayOffset = 29; dayOffset >= 0; dayOffset -= 1) {
+    const day = now.minus({ days: dayOffset }).set({ hour: 8, minute: 0, second: 0, millisecond: 0 });
+    const sessionCount = 6 + ((30 - dayOffset) % 5);
+    for (let index = 0; index < sessionCount; index += 1) {
+      const rank = (index + dayOffset) % 10;
+      const sessionId = `seed-${dayOffset}-${index}`;
+      const visitorHash = `seed-visitor-${(dayOffset + index) % 23}`;
+      const source = referrers[(index + dayOffset) % referrers.length];
+      const deviceType = index % 5 === 0 ? "tablet" : index % 2 === 0 ? "mobile" : "desktop";
+      const country = index % 11 === 0 ? "CA" : "US";
+      const base = { clubId, sessionId, visitorHash, deviceType, country, ...source };
+      const start = day.plus({ minutes: (index * 43 + dayOffset * 7) % 650 });
+      await insertSeededAnalyticsEvent({ ...base, eventType: "pageview", path: "/", createdAt: start });
+      if (rank >= 2) {
+        const secondPath = paths[(index + dayOffset) % paths.length];
+        await insertSeededAnalyticsEvent({ ...base, eventType: "pageview", path: secondPath, createdAt: start.plus({ minutes: 2 }) });
+      }
+      if (rank >= 3) await insertSeededAnalyticsEvent({ ...base, eventType: "pageview", path: "/court-rentals", createdAt: start.plus({ minutes: 4 }) });
+      if (rank >= 4) await insertSeededAnalyticsEvent({ ...base, eventType: "availability_check", path: "/court-rentals", createdAt: start.plus({ minutes: 5 }) });
+      if (rank >= 7) await insertSeededAnalyticsEvent({ ...base, eventType: "hold_created", path: "/court-rentals", createdAt: start.plus({ minutes: 7 }) });
+      if (rank >= 9) await insertSeededAnalyticsEvent({ ...base, eventType: "booking_confirmed", path: "/court-rentals", createdAt: start.plus({ minutes: 9 }) });
+      await insertSeededAnalyticsEvent({ ...base, eventType: "engagement", path: "/", createdAt: start.plus({ minutes: rank >= 2 ? 11 : 1 }), durationMs: (rank >= 2 ? 10 : 1) * 60_000 });
+    }
+  }
+  console.log("seeded demo analytics");
+}
+
 async function main() {
   await client.connect();
   const demoOwner = await userByEmail("owner@demotennis.example", "Demo Owner");
@@ -213,6 +288,7 @@ async function main() {
         [demoClub.rows[0].id, userId, role]
       );
     }
+    await seedDemoAnalytics(demoClub.rows[0].id);
   }
   console.log("Demo sign-ins: owner@demotennis.example, frontdesk@demotennis.example, editor@demotennis.example, owner@riverside.example");
 }

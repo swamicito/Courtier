@@ -116,6 +116,7 @@ export async function applyBrandAction(_prev: ActionState, formData: FormData): 
     content.brand.text = str(formData, "text", content.brand.text);
     content.brand.logoAssetId = str(formData, "logoAssetId") || null;
     content.hero.imageAssetId = str(formData, "heroImageAssetId") || null;
+    content.hero.videoAssetId = str(formData, "heroVideoAssetId") || null;
     content.brand.photoAssetIds = str(formData, "photoAssetIds")
       .split(/[\s,]+/)
       .map((v) => v.trim())
@@ -124,7 +125,7 @@ export async function applyBrandAction(_prev: ActionState, formData: FormData): 
     revalidatePath(`/dashboard/${clubId}/site`);
     return ok("Brand settings saved to draft");
   } catch (error) {
-    return fail(error, formData, ["preset", "primary", "accent", "background", "text", "logoAssetId", "heroImageAssetId", "photoAssetIds"]);
+    return fail(error, formData, ["preset", "primary", "accent", "background", "text", "logoAssetId", "heroImageAssetId", "heroVideoAssetId", "photoAssetIds"]);
   }
 }
 

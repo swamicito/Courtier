@@ -2,8 +2,10 @@ import Link from "next/link";
 import { requireClubPermission, requireUser } from "@/lib/auth";
 import { getClubById } from "@/lib/db/tenancy";
 import { getDraftSiteContent, getPublishedSiteContent } from "@/lib/services/content";
-import { applyBrandAction, publishSiteAction, saveCopyAction, saveSectionsAction, uploadAssetAction } from "@/server/actions/content";
+import { applyBrandAction, publishSiteAction, saveCopyAction, saveSectionsAction } from "@/server/actions/content";
 import { StatefulForm } from "@/components/StatefulForm";
+import { AssetUpload } from "@/components/AssetUpload";
+import { listAssetsForClub } from "@/lib/storage";
 import { notFound } from "next/navigation";
 
 const labels: Record<string, string> = {
@@ -11,10 +13,17 @@ const labels: Record<string, string> = {
   rates: "Court rates",
   programs: "Program cards",
   announcements: "Announcements",
-  photos: "Facility photos",
+  photos: "Facility media",
   updates: "Updates",
   contact: "Contact details"
 };
+
+function formatBytes(value: number | string) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes)) return "—";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 export default async function SiteBuilder({ params }: { params: Promise<{ clubId: string }> }) {
   const { clubId } = await params;
@@ -23,6 +32,7 @@ export default async function SiteBuilder({ params }: { params: Promise<{ clubId
   const club = await getClubById(clubId);
   const draft = await getDraftSiteContent(clubId);
   const published = await getPublishedSiteContent(clubId);
+  const assets = await listAssetsForClub(clubId, 24);
   if (!club || !draft) notFound();
   const content = draft.content;
   return (
@@ -51,15 +61,21 @@ export default async function SiteBuilder({ params }: { params: Promise<{ clubId
                 <div className="field"><label>Background</label><input type="color" name="background" defaultValue={content.brand.background} /></div>
                 <div className="field"><label>Text</label><input type="color" name="text" defaultValue={content.brand.text} /></div>
                 <div className="field full"><label>Hero image asset ID</label><input name="heroImageAssetId" defaultValue={content.hero.imageAssetId || ""} /></div>
-                <div className="field full"><label>Facility photo asset IDs, one per line</label><textarea name="photoAssetIds" defaultValue={content.brand.photoAssetIds.join("\n")} /></div>
+                <div className="field full"><label>Hero video asset ID (optional; overrides image)</label><input name="heroVideoAssetId" defaultValue={content.hero.videoAssetId || ""} /></div>
+                <div className="field full"><label>Facility media asset IDs, one per line</label><textarea name="photoAssetIds" defaultValue={content.brand.photoAssetIds.join("\n")} /></div>
               </>
           </StatefulForm>
           <div className="card flat">
-            <h4>Upload a file</h4>
-            <StatefulForm action={uploadAssetAction} className="stack" submitLabel="Upload">
-              <input type="hidden" name="clubId" value={clubId} /><input type="hidden" name="purpose" value="site" />
-              <div className="field"><label>Image or PDF</label><input name="file" type="file" accept="image/*,application/pdf" required /></div>
-            </StatefulForm>
+            <h4>Upload media</h4>
+            <p className="muted small">Videos upload directly to object storage and can be up to 200 MB. Images and PDFs can be up to 8 MB. Video poster frames are generated in your browser when supported.</p>
+            <AssetUpload clubId={clubId} purpose="site" />
+          </div>
+          <div className="card flat stack">
+            <h4>Recent assets</h4>
+            <div className="table-wrap"><table><thead><tr><th>Asset ID</th><th>File</th><th>Type</th><th>Size</th><th>Visibility</th></tr></thead><tbody>
+              {assets.map((asset) => <tr key={asset.id}><td><code style={{ overflowWrap: "anywhere" }}>{asset.id}</code></td><td>{asset.filename}</td><td>{asset.kind}</td><td>{formatBytes(asset.byte_size)}</td><td>{asset.visibility}</td></tr>)}
+              {assets.length === 0 ? <tr><td colSpan={5} className="muted">No files uploaded yet.</td></tr> : null}
+            </tbody></table></div>
           </div>
         </div>
         <div className="card stack">

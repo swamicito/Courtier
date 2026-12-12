@@ -14,6 +14,6 @@ export default async function PreviewPage({ params }: { params: Promise<{ clubId
   const club = await getClubById(clubId);
   const draft = await getDraftSiteContent(clubId);
   if (!club || !draft) notFound();
-  const data = await loadSiteData(club, true);
+  const data = await loadSiteData(club, true, draft.content);
   return <HomePage club={club} content={draft.content} data={data} preview />;
 }

@@ -4,8 +4,9 @@ import { getMembership, requireUser } from "@/lib/auth";
 import { getClubById } from "@/lib/db/tenancy";
 import { getDraftSiteContent } from "@/lib/services/content";
 import { getCourts, getRateBands } from "@/lib/services/schedule";
-import { applyBrandAction, publishSiteAction, uploadAssetAction } from "@/server/actions/content";
+import { applyBrandAction, publishSiteAction } from "@/server/actions/content";
 import { StatefulForm } from "@/components/StatefulForm";
+import { AssetUpload } from "@/components/AssetUpload";
 import { BallMark } from "@/components/BrandLogo";
 
 export default async function Onboarding({ params, searchParams }: { params: Promise<{ clubId: string }>; searchParams: Promise<{ step?: string }> }) {
@@ -40,7 +41,7 @@ export default async function Onboarding({ params, searchParams }: { params: Pro
           <div className="grid two">
             <div className="card stack">
               <h2>Brand and visuals</h2>
-              <p className="muted">Choose a preset, tune colors, upload a logo or photos, then paste asset IDs into the brand form.</p>
+              <p className="muted">Choose a preset, tune colors, upload a logo, photos, or a short hero video, then paste asset IDs into the brand form.</p>
               <StatefulForm action={applyBrandAction} className="form-grid" submitLabel="Save brand draft">
                 <>
                       <input type="hidden" name="clubId" value={clubId} />
@@ -51,21 +52,18 @@ export default async function Onboarding({ params, searchParams }: { params: Pro
                       <div className="field"><label>Background</label><input type="color" name="background" defaultValue={draft.content.brand.background} /></div>
                       <div className="field"><label>Text</label><input type="color" name="text" defaultValue={draft.content.brand.text} /></div>
                       <div className="field full"><label>Hero image asset ID</label><input name="heroImageAssetId" defaultValue={draft.content.hero.imageAssetId || ""} /></div>
-                      <div className="field full"><label>Facility photo asset IDs</label><textarea name="photoAssetIds" defaultValue={draft.content.brand.photoAssetIds.join("\n")} /></div>
+                      <div className="field full"><label>Hero video asset ID</label><input name="heroVideoAssetId" defaultValue={draft.content.hero.videoAssetId || ""} placeholder="optional" /></div>
+                      <div className="field full"><label>Facility media asset IDs</label><textarea name="photoAssetIds" defaultValue={draft.content.brand.photoAssetIds.join("\n")} /></div>
                     </>
               </StatefulForm>
             </div>
             <div className="card stack">
-              <h3>Upload photos and brochures</h3>
-              <p className="muted">Files stay private until referenced by published content. Maximum 8 MB.</p>
-              <StatefulForm action={uploadAssetAction} className="stack" submitLabel="Upload file">
-                <input type="hidden" name="clubId" value={clubId} />
-                <input type="hidden" name="purpose" value="site" />
-                <div className="field"><label>Image or PDF</label><input name="file" type="file" accept="image/*,application/pdf" required /></div>
-              </StatefulForm>
+              <h3>Upload photos, videos, and brochures</h3>
+              <p className="muted">Files stay private until referenced by published content. Images and PDFs can be up to 8 MB; short facility videos can be up to 200 MB.</p>
+              <AssetUpload clubId={clubId} purpose="site" />
               <div className="card flat">
                 <h4>What happens next?</h4>
-                <p className="muted small">Copy the asset ID returned after upload into the logo, hero, or photo list. The preview uses your draft immediately; the public site only uses it after publishing.</p>
+                <p className="muted small">Copy the asset ID returned after upload into the logo, hero image/video, or facility media list. The preview uses your draft immediately; the public site only uses it after publishing.</p>
               </div>
             </div>
           </div>

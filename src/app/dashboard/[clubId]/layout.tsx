@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getMembership, requireUser } from "@/lib/auth";
+import { getMembership, requireUser, roleCan } from "@/lib/auth";
 import { getClubById } from "@/lib/db/tenancy";
 import { signOut } from "@/server/actions/auth";
 import { BallMark } from "@/components/BrandLogo";
@@ -23,6 +23,7 @@ export default async function ClubDashboardLayout({ children, params }: { childr
     ["Settings", `/dashboard/${clubId}/settings`],
     ["Preview", `/dashboard/${clubId}/preview`]
   ];
+  if (roleCan(membership.role, "analytics:view")) items.splice(4, 0, ["Analytics", `/dashboard/${clubId}/analytics`]);
   return (
     <div className="dashboard-layout">
       <aside className="sidebar">

@@ -128,6 +128,27 @@ Register `$APP_BASE_URL/api/auth/oidc/callback` as the redirect URL. The impleme
 
 Development uses `.data/objects` through the same storage interface. Production should set `OBJECT_STORAGE=s3` plus the S3 bucket/region/endpoint credentials in `.env.example`. Files are served through `/api/files/[id]`; private files require an appropriate club membership, while files referenced by published content are explicitly marked public.
 
+Uploads are direct-to-storage: the browser requests a presigned PUT URL from `/api/uploads/intent`, uploads the object straight to the bucket, then calls `/api/uploads/confirm`, which validates the object actually exists in the bucket with the declared content type and size before creating the asset row. Video uploads (`video/mp4`, `video/quicktime`, `video/webm`) are capped at 200 MB; images and PDFs remain capped at 8 MB.
+
+**R2/S3 CORS requirement:** because browsers PUT directly to the bucket, the bucket CORS policy must allow the platform origin(s), the `PUT` method, and the `Content-Type` header. For Cloudflare R2, for example:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://your-platform-domain.example"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+If tenant subdomains upload too, include those origins as well. Without this policy, uploads fail in the browser before reaching the bucket.
+
+## Marketing analytics
+
+Each club gets a first-party, cookieless analytics dashboard at `/dashboard/[clubId]/analytics` (Owner and Front Desk roles). Pageview beacons are posted to `/api/public/[slug]/track` from tenant sites; the booking funnel (court-rentals view → availability check → hold created → booking confirmed) is instrumented across the public booking APIs, including Stripe webhook confirmation. Collection respects Do Not Track, stores no raw IP addresses (visitor identity is a daily-rotating salted hash of IP + user agent, salted with `ANALYTICS_SALT`), and uses no third-party trackers. Seeded demo clubs include 30 days of representative analytics so dashboards are never empty.
+
 ## Notes for staging
 
 Use `npm run build && npm run start` with the production-like environment variables for a staging smoke test. Configure a real OIDC provider, S3 bucket, and Stripe test keys before inviting external users.
