@@ -47,7 +47,7 @@ export async function prepareTestDatabase() {
 
 export async function resetTestDatabase() {
   await query(`TRUNCATE TABLE
-    inventory_events, product_order_items, payments, payment_webhook_events, product_orders, products,
+    transactional_emails, inventory_events, product_order_items, payments, payment_webhook_events, product_orders, product_variants, products,
     audit_log, platform_subscriptions, payment_settings, court_events, recurring_block_series,
     announcements, posts, program_sessions, staff_members, hours_overrides, operating_hours,
     booking_policies, rate_bands, courts, assets, site_contents, club_domains, club_memberships,

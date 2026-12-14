@@ -132,7 +132,22 @@ async function seedDemoTennis(ownerId: string) {
     featuredHome: true,
     status: "published"
   });
-  await upsertProduct({ clubId: club.id, name: "Demo Club Tee", description: "DEMO DATA: cotton shirt with fictional Demo Tennis Club mark.", priceCents: 2800, inventoryCount: 12, pickupInstructions: "Pick up at the front desk during staffed hours.", active: true });
+  await upsertProduct({
+    clubId: club.id,
+    name: "Demo Club Tee",
+    description: "DEMO DATA: cotton shirt with fictional Demo Tennis Club mark.",
+    sku: "TEE-DEMO",
+    priceCents: 2800,
+    inventoryCount: 0,
+    lowStockThreshold: 2,
+    pickupInstructions: "Pick up at the front desk during staffed hours.",
+    active: true,
+    variants: [
+      { name: "Small", sku: "TEE-DEMO-S", priceCents: 2800, inventoryCount: 4, lowStockThreshold: 2, active: true, sortOrder: 0 },
+      { name: "Medium", sku: "TEE-DEMO-M", priceCents: 2800, inventoryCount: 5, lowStockThreshold: 2, active: true, sortOrder: 1 },
+      { name: "Large", sku: "TEE-DEMO-L", priceCents: 2800, inventoryCount: 3, lowStockThreshold: 2, active: true, sortOrder: 2 }
+    ]
+  });
   await upsertProduct({ clubId: club.id, name: "Pro Overgrip 3-pack", description: "DEMO DATA: white tacky overgrip bundle.", priceCents: 900, inventoryCount: 4, pickupInstructions: "Ask the front desk for grip installation help.", active: true });
 
   const blockDate = DateTime.now().setZone(club.timezone).plus({ days: 2 });

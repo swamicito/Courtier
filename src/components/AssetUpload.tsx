@@ -198,7 +198,7 @@ function validateFile(file: File) {
   if (!isVideo && file.size > maxStandardBytes) throw new Error("Images and PDFs must be 8 MB or smaller");
 }
 
-export function AssetUpload({ clubId, purpose = "site", label = "Image, PDF, or video" }: { clubId: string; purpose?: string; label?: string }) {
+export function AssetUpload({ clubId, purpose = "site", label = "Image, PDF, or video", onUploaded }: { clubId: string; purpose?: string; label?: string; onUploaded?: (asset: UploadedAsset) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
@@ -251,6 +251,7 @@ export function AssetUpload({ clubId, purpose = "site", label = "Image, PDF, or 
       setProgress(100);
       setStage("");
       setAsset(uploaded);
+      onUploaded?.(uploaded);
       setFile(null);
       if (inputRef.current) inputRef.current.value = "";
     } catch (err) {
@@ -295,7 +296,6 @@ export function AssetUpload({ clubId, purpose = "site", label = "Image, PDF, or 
             setError("");
             setProgress(0);
           }}
-          required
         />
       </div>
       {pending ? (

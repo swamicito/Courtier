@@ -1,7 +1,7 @@
 import { many } from "@/lib/db";
 import { getCourts, getRateBands } from "@/lib/services/schedule";
 import { listOperatingHours, listStaffMembers } from "@/lib/services/operations";
-import { listProducts } from "@/lib/services/shop";
+import { listProductCatalog } from "@/lib/services/shop";
 import type { Club, SiteContent } from "@/lib/types";
 import { collectUuids, getAssetsByIds, type AssetRow } from "@/lib/storage";
 
@@ -27,7 +27,7 @@ export async function loadSiteData(club: Club, includeDrafts = false, content?: 
       `SELECT * FROM announcements WHERE club_id=$1 ${announcementStatus} ORDER BY starts_at DESC LIMIT 10`,
       [club.id]
     ),
-    listProducts(club.id, includeDrafts),
+    listProductCatalog(club.id, includeDrafts),
     getAssetsByIds(club.id, referencedAssetIds)
   ]);
   const activeAnnouncements = includeDrafts

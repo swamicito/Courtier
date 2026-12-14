@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import type { Club } from "@/lib/types";
@@ -10,14 +10,20 @@ const HeroScene = dynamic(() => import("./HeroScene").then((mod) => mod.HeroScen
   loading: () => null
 });
 
+function subscribeToMotionPreference(callback: () => void) {
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function webglCurrentlyUsable() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  const canvas = document.createElement("canvas");
+  return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+}
+
 export function HeroBackdrop({ video, poster }: { video: string | null; poster: string | null }) {
-  const [webgl, setWebgl] = useState(true);
-  useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const canvas = document.createElement("canvas");
-    const supported = Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
-    if (reduced || !supported) setWebgl(false);
-  }, []);
+  const webgl = useSyncExternalStore(subscribeToMotionPreference, webglCurrentlyUsable, () => true);
   if (video) {
     return (
       <video className="noir-hero-video" src={video} poster={poster || undefined} autoPlay muted loop playsInline preload="metadata" aria-label="Club atmosphere video" />
@@ -26,7 +32,7 @@ export function HeroBackdrop({ video, poster }: { video: string | null; poster: 
   return <div className="noir-hero-scene" aria-hidden>{webgl ? <HeroScene /> : null}</div>;
 }
 
-export function NoirNav({ club, base, shopEnabled, logo }: { club: Club; base: string; shopEnabled: boolean; logo: string | null }) {
+export function NoirNav({ club, base, shopEnabled, logo, mobileLogo }: { club: Club; base: string; shopEnabled: boolean; logo: string | null; mobileLogo?: string | null }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -37,8 +43,12 @@ export function NoirNav({ club, base, shopEnabled, logo }: { club: Club; base: s
   return (
     <nav className={`noir-nav ${scrolled ? "scrolled" : ""}`}>
       <Link className="noir-brand" href={base}>
-        {logo ? <img src={logo} alt="" /> : null}
-        <span>{club.name}</span>
+        {logo ? (
+          <picture>
+            {mobileLogo ? <source media="(max-width: 900px)" srcSet={mobileLogo} /> : null}
+            <img src={logo} alt={club.name} />
+          </picture>
+        ) : <span>{club.name}</span>}
       </Link>
       <div className="noir-links">
         <Link href={`${base}/programs/adult`}>Adult</Link>

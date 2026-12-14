@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getClubBySlug } from "@/lib/db/tenancy";
 import { getPublishedSiteContent } from "@/lib/services/content";
+import { recordRequestAnalyticsEvent } from "@/lib/services/analytics";
 import { createProductOrder } from "@/lib/services/shop";
 
 const bodySchema = z.object({
@@ -9,7 +10,8 @@ const bodySchema = z.object({
   customerEmail: z.string().email(),
   customerPhone: z.string().optional().default(""),
   paymentMethod: z.enum(["pay_at_pickup", "stripe"]).default("pay_at_pickup"),
-  items: z.array(z.object({ productId: z.string().uuid(), quantity: z.number().int().positive().max(10) })).min(1)
+  items: z.array(z.object({ productId: z.string().uuid(), productVariantId: z.string().uuid().optional(), quantity: z.number().int().positive().max(10) })).min(1),
+  analyticsSessionId: z.string().max(80).optional().default("")
 });
 
 export async function POST(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
@@ -29,6 +31,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
       customerPhone: body.customerPhone,
       paymentMethod: body.paymentMethod,
       items: body.items
+    });
+    await recordRequestAnalyticsEvent(request, {
+      clubId: club.id,
+      eventType: "shop_order_placed",
+      path: "/shop",
+      sessionId: body.analyticsSessionId
     });
     return NextResponse.json({
       orderId: result.order.id,

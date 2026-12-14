@@ -57,12 +57,16 @@ export default async function SiteBuilder({ params }: { params: Promise<{ clubId
                 <div className="field"><label>Site theme</label><select name="theme" defaultValue={content.theme}><option value="classic">Classic Club</option><option value="noir-open">Noir Open — cinematic dark</option><option value="club-blanc">Club Blanc — quiet luxury (coming soon)</option><option value="hard-court">Hard Court — bold athletic (coming soon)</option><option value="grass-court">Grass Court — heritage prestige (coming soon)</option></select></div>
                 <div className="field"><label>Visual preset</label><select name="preset" defaultValue={content.preset}><option value="classic">Classic Club</option><option value="modern">Modern Performance</option><option value="coastal">Coastal Racquet</option></select></div>
                 <div className="field"><label>Logo asset ID</label><input name="logoAssetId" defaultValue={content.brand.logoAssetId || ""} /></div>
+                <div className="field"><label>Footer logo asset ID</label><input name="footerLogoAssetId" defaultValue={content.brand.footerLogoAssetId || ""} /></div>
+                <div className="field"><label>Mobile logo asset ID (compact mark)</label><input name="mobileLogoAssetId" defaultValue={content.brand.mobileLogoAssetId || ""} /></div>
+                <div className="field"><label>Icon asset ID (favicon, square)</label><input name="iconAssetId" defaultValue={content.brand.iconAssetId || ""} /></div>
                 <div className="field"><label>Primary</label><input type="color" name="primary" defaultValue={content.brand.primary} /></div>
                 <div className="field"><label>Accent</label><input type="color" name="accent" defaultValue={content.brand.accent} /></div>
                 <div className="field"><label>Background</label><input type="color" name="background" defaultValue={content.brand.background} /></div>
                 <div className="field"><label>Text</label><input type="color" name="text" defaultValue={content.brand.text} /></div>
                 <div className="field full"><label>Hero image asset ID</label><input name="heroImageAssetId" defaultValue={content.hero.imageAssetId || ""} /></div>
                 <div className="field full"><label>Hero video asset ID (optional; overrides image)</label><input name="heroVideoAssetId" defaultValue={content.hero.videoAssetId || ""} /></div>
+                <div className="field full"><label>Mobile hero video asset ID (optional; vertical cut for phones)</label><input name="heroMobileVideoAssetId" defaultValue={content.hero.mobileVideoAssetId || ""} /></div>
                 <div className="field full"><label>Facility media asset IDs, one per line</label><textarea name="photoAssetIds" defaultValue={content.brand.photoAssetIds.join("\n")} /></div>
               </>
           </StatefulForm>

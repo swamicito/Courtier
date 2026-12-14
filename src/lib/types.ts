@@ -48,6 +48,9 @@ export const siteContentSchema = z.object({
     background: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#F8F6EF"),
     text: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#17211B"),
     logoAssetId: z.string().uuid().nullable().default(null),
+    footerLogoAssetId: z.string().uuid().nullable().default(null),
+    mobileLogoAssetId: z.string().uuid().nullable().default(null),
+    iconAssetId: z.string().uuid().nullable().default(null),
     photoAssetIds: z.array(z.string().uuid()).default([])
   }),
   hero: z.object({
@@ -55,6 +58,7 @@ export const siteContentSchema = z.object({
     subheadline: z.string().max(280).default("Indoor courts, welcoming programs, and easy reservations."),
     imageAssetId: z.string().uuid().nullable().default(null),
     videoAssetId: z.string().uuid().nullable().default(null),
+    mobileVideoAssetId: z.string().uuid().nullable().default(null),
     ctaLabel: z.string().max(50).default("Book a court")
   }),
   sections: z.array(siteSectionSchema).min(1).default([
@@ -200,11 +204,33 @@ export type Product = {
   name: string;
   description: string;
   photo_asset_id: string | null;
+  sku: string;
   price_cents: number;
   currency: string;
   inventory_count: number;
+  has_variants: boolean;
+  low_stock_threshold: number;
+  sort_order: number;
   pickup_instructions: string;
   active: boolean;
+  archived_at: Date | string | null;
+  created_at?: Date | string;
+  updated_at?: Date | string;
+};
+
+export type ProductVariant = {
+  id: string;
+  club_id: string;
+  product_id: string;
+  name: string;
+  sku: string;
+  price_cents: number;
+  inventory_count: number;
+  low_stock_threshold: number;
+  active: boolean;
+  sort_order: number;
+  created_at?: Date | string;
+  updated_at?: Date | string;
 };
 
 export type ActionState = {

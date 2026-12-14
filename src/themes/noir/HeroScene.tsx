@@ -6,6 +6,11 @@ import * as THREE from "three";
 
 const LINE = "#d8e94e";
 
+function deterministicUnit(seed: number) {
+  const value = Math.sin(seed * 12.9898) * 43758.5453;
+  return value - Math.floor(value);
+}
+
 function CourtLines() {
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: LINE, transparent: true, opacity: 0.85, toneMapped: false }), []);
   const lines = useMemo(() => {
@@ -73,9 +78,9 @@ function Particles({ count = 220 }: { count?: number }) {
   const geometry = useMemo(() => {
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
-      positions[i * 3] = (Math.random() - 0.5) * 9;
-      positions[i * 3 + 1] = Math.random() * 3.2 - 0.4;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 9;
+      positions[i * 3] = (deterministicUnit(i + 1) - 0.5) * 9;
+      positions[i * 3 + 1] = deterministicUnit(i + 401) * 3.2 - 0.4;
+      positions[i * 3 + 2] = (deterministicUnit(i + 801) - 0.5) * 9;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));

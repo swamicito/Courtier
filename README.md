@@ -72,7 +72,7 @@ npm test
 npm run build
 ```
 
-`npm test` uses the isolated `tennis_club_saas_test` database and does not truncate the development database. The integration suite covers cross-club isolation, role enforcement, second-club publishing, pricing across rate bands, immutable quotes, overlap exclusion, concurrent booking races, hold expiration, recurring-block conflicts and exceptions, manual payment tenancy/idempotency, signed webhook idempotency, late payments, cancellation behavior, last-item inventory contention, unpaid-order restocking, and pickup fulfillment.
+`npm test` uses the isolated `tennis_club_saas_test` database and does not truncate the development database. The integration suite covers cross-club isolation, role enforcement, second-club publishing, pricing across rate bands, immutable quotes, overlap exclusion, concurrent booking races, hold expiration, recurring-block conflicts and exceptions, manual payment tenancy/idempotency, signed webhook idempotency, late payments, cancellation behavior, last-item inventory contention, variant-aware stock accounting, unpaid-order restocking, pickup fulfillment, transactional-email idempotency, and shop sales analytics.
 
 ## Demo acceptance walkthrough
 
@@ -145,9 +145,19 @@ Uploads are direct-to-storage: the browser requests a presigned PUT URL from `/a
 
 If tenant subdomains upload too, include those origins as well. Without this policy, uploads fail in the browser before reaching the bucket.
 
+## Pro shop operations
+
+Owners and front-desk staff manage the pickup-only pro shop from `/dashboard/[clubId]/shop`. The catalog supports photos through the direct-upload asset pipeline, SKUs, sort order, active/hidden/archived states, and variant-level pricing, stock, SKUs, and low-stock thresholds for sizes such as apparel or junior rackets. Inventory can be edited in the product form or adjusted positive/negative with a required reason; both paths write `inventory_events`, and order placement/cancellation/expiry also emits ledger rows.
+
+The order queue defaults to the open worklist, supports status and customer search, and exposes one-click paid/ready/collected/cancel transitions. Cancellation and unpaid expiry restock variant-aware inventory transactionally. `/dashboard/[clubId]/shop/pickups` is the printable front-desk board grouped into ready, preparing, awaiting-payment, and collected-today orders. Low-stock alerts also surface on the dashboard overview for roles with shop permission.
+
+## Transactional order email
+
+Placing a pickup order queues an order-confirmation email, and marking an order ready for pickup queues a ready-for-pickup notification. Templates include the item/variant breakdown, total, pickup instructions, club contact/location, and the secure customer order link. Deliveries are persisted in `transactional_emails` and are idempotent per order/template; development defaults to a logging provider, while production can use Resend via `RESEND_API_KEY` and `TRANSACTIONAL_EMAIL_FROM`.
+
 ## Marketing analytics
 
-Each club gets a first-party, cookieless analytics dashboard at `/dashboard/[clubId]/analytics` (Owner and Front Desk roles). Pageview beacons are posted to `/api/public/[slug]/track` from tenant sites; the booking funnel (court-rentals view → availability check → hold created → booking confirmed) is instrumented across the public booking APIs, including Stripe webhook confirmation. Collection respects Do Not Track, stores no raw IP addresses (visitor identity is a daily-rotating salted hash of IP + user agent, salted with `ANALYTICS_SALT`), and uses no third-party trackers. Seeded demo clubs include 30 days of representative analytics so dashboards are never empty.
+Each club gets a first-party, cookieless analytics dashboard at `/dashboard/[clubId]/analytics` (Owner and Front Desk roles). In addition to audience and court-booking conversion, the dashboard reports pro-shop revenue, recognized orders, units sold, top products/variants, and shop pageview-to-order conversion. Pageview beacons are posted to `/api/public/[slug]/track` from tenant sites; the booking funnel (court-rentals view → availability check → hold created → booking confirmed) is instrumented across the public booking APIs, including Stripe webhook confirmation. Collection respects Do Not Track, stores no raw IP addresses (visitor identity is a daily-rotating salted hash of IP + user agent, salted with `ANALYTICS_SALT`), and uses no third-party trackers. Seeded demo clubs include 30 days of representative analytics so dashboards are never empty.
 
 ## Notes for staging
 

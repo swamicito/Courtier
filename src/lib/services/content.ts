@@ -24,6 +24,9 @@ export function defaultSiteContent(club: Partial<Club>): SiteContent {
       background: preset.background,
       text: preset.text,
       logoAssetId: null,
+      footerLogoAssetId: null,
+      mobileLogoAssetId: null,
+      iconAssetId: null,
       photoAssetIds: []
     },
     hero: {
@@ -33,6 +36,7 @@ export function defaultSiteContent(club: Partial<Club>): SiteContent {
         "Reserve indoor courts, join expert-led programs, and stay connected with club updates.",
       imageAssetId: null,
       videoAssetId: null,
+      mobileVideoAssetId: null,
       ctaLabel: "Book a court"
     },
     sections: [
@@ -198,11 +202,15 @@ export async function saveDraftSiteContent(clubId: string, content: unknown, use
       const kinds = new Map(owned.rows.map((asset) => [asset.id, asset.kind]));
       for (const [id, label] of [
         [parsed.brand.logoAssetId, "Logo"],
+        [parsed.brand.footerLogoAssetId, "Footer logo"],
+        [parsed.brand.mobileLogoAssetId, "Mobile logo"],
+        [parsed.brand.iconAssetId, "Icon"],
         [parsed.hero.imageAssetId, "Hero image"]
       ] as const) {
         if (id && kinds.get(id) !== "image") throw new Error(`${label} must be an image asset`);
       }
       if (parsed.hero.videoAssetId && kinds.get(parsed.hero.videoAssetId) !== "video") throw new Error("Hero video must be a video asset");
+      if (parsed.hero.mobileVideoAssetId && kinds.get(parsed.hero.mobileVideoAssetId) !== "video") throw new Error("Mobile hero video must be a video asset");
       for (const id of parsed.brand.photoAssetIds) {
         if (!["image", "video"].includes(kinds.get(id) || "")) throw new Error("Facility media entries must be image or video assets");
       }

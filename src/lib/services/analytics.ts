@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { many, one, query } from "@/lib/db";
 
-export type AnalyticsEventType = "pageview" | "engagement" | "availability_check" | "hold_created" | "booking_confirmed";
+export type AnalyticsEventType = "pageview" | "engagement" | "availability_check" | "hold_created" | "booking_confirmed" | "shop_order_placed";
 export type AnalyticsRangeDays = 7 | 30 | 90;
 
 type RequestLike = {
@@ -27,6 +27,19 @@ export type AnalyticsDashboard = {
     availabilityChecks: number;
     holdsCreated: number;
     bookingsConfirmed: number;
+  };
+  shop: {
+    summary: {
+      orders: number;
+      revenueCents: number;
+      units: number;
+      currency: string;
+    };
+    funnel: {
+      shopViews: number;
+      ordersPlaced: number;
+    };
+    topProducts: Array<{ productName: string; variantName: string; units: number; revenueCents: number }>;
   };
 };
 
@@ -190,7 +203,7 @@ export function parseAnalyticsRange(value: string | string[] | undefined): Analy
 }
 
 async function computeAnalyticsDashboard(clubId: string, days: AnalyticsRangeDays, timezone: string): Promise<AnalyticsDashboard> {
-  const [summaryRow, timeseries, topPages, referrers, campaigns, devices, countries, funnelRow] = await Promise.all([
+  const [summaryRow, timeseries, topPages, referrers, campaigns, devices, countries, funnelRow, shopSummaryRow, topShopProducts] = await Promise.all([
     one<{
       pageviews: number | string;
       visitors: number | string;
@@ -278,14 +291,55 @@ async function computeAnalyticsDashboard(clubId: string, days: AnalyticsRangeDay
       availability_checks: number | string;
       holds_created: number | string;
       bookings_confirmed: number | string;
+      shop_views: number | string;
+      shop_orders: number | string;
     }>(
       `SELECT
          count(DISTINCT session_id) FILTER (WHERE event_type = 'pageview' AND path IN ('/court-rentals', '/court-rentals/'))::int AS rentals_views,
          count(DISTINCT session_id) FILTER (WHERE event_type = 'availability_check')::int AS availability_checks,
          count(DISTINCT session_id) FILTER (WHERE event_type = 'hold_created')::int AS holds_created,
-         count(DISTINCT session_id) FILTER (WHERE event_type = 'booking_confirmed')::int AS bookings_confirmed
+         count(DISTINCT session_id) FILTER (WHERE event_type = 'booking_confirmed')::int AS bookings_confirmed,
+         count(DISTINCT session_id) FILTER (WHERE event_type = 'pageview' AND path IN ('/shop', '/shop/'))::int AS shop_views,
+         count(DISTINCT session_id) FILTER (WHERE event_type = 'shop_order_placed')::int AS shop_orders
        FROM analytics_events
        WHERE club_id = $1 AND created_at >= now() - ($2::int * interval '1 day') AND session_id <> ''`,
+      [clubId, days]
+    ),
+    one<{
+      orders: number | string;
+      revenue_cents: number | string | null;
+      units: number | string | null;
+      currency: string | null;
+    }>(
+      `WITH recognized_orders AS (
+         SELECT * FROM product_orders
+         WHERE club_id=$1 AND COALESCE(paid_at, created_at) >= now() - ($2::int * interval '1 day')
+           AND status IN ('paid','ready_for_pickup','collected')
+       )
+       SELECT count(*)::int AS orders,
+              COALESCE(sum(total_cents),0)::int AS revenue_cents,
+              COALESCE((SELECT sum(i.quantity)::int FROM product_order_items i JOIN recognized_orders ro ON ro.id=i.order_id),0) AS units,
+              COALESCE(mode() WITHIN GROUP (ORDER BY currency), 'USD') AS currency
+       FROM recognized_orders`,
+      [clubId, days]
+    ),
+    many<{
+      product_name: string;
+      variant_name: string;
+      units: number | string;
+      revenue_cents: number | string;
+    }>(
+      `SELECT i.product_name_snapshot AS product_name,
+              COALESCE(NULLIF(i.variant_name_snapshot,''), 'Standard') AS variant_name,
+              sum(i.quantity)::int AS units,
+              sum(i.quantity * i.unit_price_cents)::int AS revenue_cents
+       FROM product_order_items i
+       JOIN product_orders o ON o.id=i.order_id
+       WHERE o.club_id=$1 AND COALESCE(o.paid_at, o.created_at) >= now() - ($2::int * interval '1 day')
+         AND o.status IN ('paid','ready_for_pickup','collected')
+       GROUP BY i.product_name_snapshot, variant_name
+       ORDER BY revenue_cents DESC, units DESC, product_name ASC
+       LIMIT 8`,
       [clubId, days]
     )
   ]);
@@ -309,8 +363,32 @@ async function computeAnalyticsDashboard(clubId: string, days: AnalyticsRangeDay
       availabilityChecks: Number(funnelRow?.availability_checks || 0),
       holdsCreated: Number(funnelRow?.holds_created || 0),
       bookingsConfirmed: Number(funnelRow?.bookings_confirmed || 0)
+    },
+    shop: {
+      summary: {
+        orders: Number(shopSummaryRow?.orders || 0),
+        revenueCents: Number(shopSummaryRow?.revenue_cents || 0),
+        units: Number(shopSummaryRow?.units || 0),
+        currency: shopSummaryRow?.currency || "USD"
+      },
+      funnel: {
+        shopViews: Number(funnelRow?.shop_views || 0),
+        ordersPlaced: Number(funnelRow?.shop_orders || 0)
+      },
+      topProducts: topShopProducts.map((row) => ({
+        productName: row.product_name,
+        variantName: row.variant_name,
+        units: Number(row.units),
+        revenueCents: Number(row.revenue_cents)
+      }))
     }
   };
+}
+
+export function invalidateAnalyticsDashboard(clubId: string) {
+  for (const key of dashboardCache.keys()) {
+    if (key.startsWith(`${clubId}:`)) dashboardCache.delete(key);
+  }
 }
 
 export async function getAnalyticsDashboard(clubId: string, days: AnalyticsRangeDays, timezone: string) {

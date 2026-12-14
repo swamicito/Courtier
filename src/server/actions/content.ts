@@ -116,8 +116,12 @@ export async function applyBrandAction(_prev: ActionState, formData: FormData): 
     content.brand.background = str(formData, "background", content.brand.background);
     content.brand.text = str(formData, "text", content.brand.text);
     content.brand.logoAssetId = str(formData, "logoAssetId") || null;
+    content.brand.footerLogoAssetId = str(formData, "footerLogoAssetId") || null;
+    content.brand.mobileLogoAssetId = str(formData, "mobileLogoAssetId") || null;
+    content.brand.iconAssetId = str(formData, "iconAssetId") || null;
     content.hero.imageAssetId = str(formData, "heroImageAssetId") || null;
     content.hero.videoAssetId = str(formData, "heroVideoAssetId") || null;
+    content.hero.mobileVideoAssetId = str(formData, "heroMobileVideoAssetId") || null;
     content.brand.photoAssetIds = str(formData, "photoAssetIds")
       .split(/[\s,]+/)
       .map((v) => v.trim())

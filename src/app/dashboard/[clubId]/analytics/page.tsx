@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireClubPermission, requireUser } from "@/lib/auth";
 import { getClubById } from "@/lib/db/tenancy";
 import { getAnalyticsDashboard, parseAnalyticsRange } from "@/lib/services/analytics";
+import { formatMoney } from "@/lib/money";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
@@ -104,6 +105,40 @@ export default async function AnalyticsPage({ params, searchParams }: { params: 
             <path d={visitorPath} className="chart-visitors" />
           </svg>
           <div className="row small"><span className="legend pageviews" /> Pageviews <span className="legend visitors" /> Visitors <span className="muted">peak {numberFormat.format(maxPageviews)} pageviews/day</span></div>
+        </div>
+      </div>
+
+      <div className="shop-analytics-section stack">
+        <div className="spread">
+          <div>
+            <span className="eyebrow">Pro shop revenue</span>
+            <h2>Sales and storefront conversion</h2>
+            <p className="muted small">Recognized sales include paid, ready-for-pickup, and collected orders. Conversion uses privacy-preserving shop pageview sessions.</p>
+          </div>
+          <span className="pill green">shop intelligence</span>
+        </div>
+        <div className="grid four">
+          <div className="card"><span className="muted small">Shop revenue</span><h3 className="metric-value">{formatMoney(analytics.shop.summary.revenueCents, analytics.shop.summary.currency)}</h3><p className="muted small">Paid, ready, or collected</p></div>
+          <div className="card"><span className="muted small">Orders</span><h3 className="metric-value">{numberFormat.format(analytics.shop.summary.orders)}</h3><p className="muted small">Recognized pickup orders</p></div>
+          <div className="card"><span className="muted small">Units sold</span><h3 className="metric-value">{numberFormat.format(analytics.shop.summary.units)}</h3><p className="muted small">Across products and variants</p></div>
+          <div className="card"><span className="muted small">Shop conversion</span><h3 className="metric-value">{conversion(analytics.shop.funnel.ordersPlaced, analytics.shop.funnel.shopViews)}</h3><p className="muted small">Order sessions ÷ shop pageview sessions</p></div>
+        </div>
+        <div className="grid two">
+          <div className="card stack">
+            <div className="spread"><div><h3>Shop conversion funnel</h3><p className="muted small">Unique sessions viewing the shop and placing an order.</p></div><span className="pill blue">pageview → order</span></div>
+            <div className="shop-funnel-visual">
+              <div><span>Shop views</span><strong>{numberFormat.format(analytics.shop.funnel.shopViews)}</strong></div>
+              <div><span>Orders placed</span><strong>{numberFormat.format(analytics.shop.funnel.ordersPlaced)}</strong></div>
+            </div>
+            <p className="small muted">This is intentionally conservative: direct API calls or privacy-protected visitors without a usable anonymous session do not count as converted sessions.</p>
+          </div>
+          <div className="card stack">
+            <div className="spread"><div><h3>Top products</h3><p className="muted small">Ranked by recognized revenue in this range.</p></div><span className="pill yellow">inventory signal</span></div>
+            <div className="table-wrap"><table><thead><tr><th>Product</th><th>Units</th><th>Revenue</th></tr></thead><tbody>
+              {analytics.shop.topProducts.map((row) => <tr key={`${row.productName}-${row.variantName}`}><td><strong>{row.productName}</strong><br /><span className="muted small">{row.variantName}</span></td><td>{numberFormat.format(row.units)}</td><td>{formatMoney(row.revenueCents, analytics.shop.summary.currency)}</td></tr>)}
+              {analytics.shop.topProducts.length === 0 ? <tr><td colSpan={3} className="muted">No recognized shop sales in this range yet.</td></tr> : null}
+            </tbody></table></div>
+          </div>
         </div>
       </div>
 

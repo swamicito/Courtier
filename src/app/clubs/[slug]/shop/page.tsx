@@ -24,7 +24,16 @@ export default async function Shop({ params }: { params: Promise<{ slug: string 
         priceCents: p.price_cents,
         currency: p.currency,
         inventoryCount: p.inventory_count,
-        pickupInstructions: p.pickup_instructions
+        hasVariants: p.has_variants,
+        pickupInstructions: p.pickup_instructions,
+        variants: p.variants.map((variant) => ({
+          id: variant.id,
+          name: variant.name,
+          sku: variant.sku,
+          priceCents: variant.price_cents,
+          inventoryCount: variant.inventory_count,
+          active: variant.active
+        }))
       }))} />
     </ShopPageShell>
   );

@@ -15,7 +15,8 @@ import { getMembership, requireClubPermission, roleCan } from "../src/lib/auth";
 import { createClubWithOwner, getPublishedSiteContent, publishClubSite } from "../src/lib/services/content";
 import { upsertRateBand } from "../src/lib/services/operations";
 import { handleStripeWebhook, recordManualPayment, stripeWebhookTestSignature } from "../src/lib/services/payments";
-import { createProductOrder, expireProductOrders, markOrderCollected, markOrderPaid, markOrderReady, upsertProduct } from "../src/lib/services/shop";
+import { adjustInventory, cancelOrder, createProductOrder, expireProductOrders, listInventoryEvents, listLowStockAlerts, listOrders, markOrderCollected, markOrderPaid, markOrderReady, upsertProduct } from "../src/lib/services/shop";
+import { sendOrderConfirmationEmail } from "../src/lib/services/email";
 import { confirmUploadedAsset, createUploadTarget, MAX_VIDEO_UPLOAD_BYTES, putObject, saveAsset, verifyLocalUploadToken } from "../src/lib/storage";
 import { getAnalyticsDashboard, recordStripeBookingConfirmed } from "../src/lib/services/analytics";
 import type { User } from "../src/lib/types";
@@ -320,6 +321,115 @@ describe("pickup pro shop inventory", () => {
     await markOrderReady(fulfillment.order.id, fixture.club.id, fixture.ownerId);
     const collected = await markOrderCollected(fulfillment.order.id, fixture.club.id, fixture.ownerId);
     expect(collected.status).toBe("collected");
+    const readyEmail = await one<{ status: string; provider: string }>(
+      "SELECT status,provider FROM transactional_emails WHERE order_id=$1 AND template='ready_for_pickup'",
+      [fulfillment.order.id]
+    );
+    expect(readyEmail).toMatchObject({ status: "sent", provider: "log" });
+    expect((await listOrders(fixture.club.id, { status: "open" })).some((row) => row.id === fulfillment.order.id)).toBe(false);
+    expect((await listOrders(fixture.club.id, { status: "collected", search: "Pickup Shopper" })).some((row) => row.id === fulfillment.order.id)).toBe(true);
+    expect((await listOrders(fixture.club.id, { search: "nobody-matches-this" })).length).toBe(0);
+  });
+
+  it("tracks variant inventory atomically, restores cancellations, and sends confirmation email idempotently", async () => {
+    const fixture = await createFixtureClub({ slug: "shop-variants", ownerEmail: "variants@example.test" });
+    const product = await upsertProduct({
+      clubId: fixture.club.id,
+      name: "Junior racket",
+      description: "variant test",
+      priceCents: 4500,
+      inventoryCount: 0,
+      lowStockThreshold: 1,
+      pickupInstructions: "front desk",
+      active: true,
+      variants: [
+        { name: "23 inch", sku: "JR-23", priceCents: 4500, inventoryCount: 3, lowStockThreshold: 1, active: true, sortOrder: 0 },
+        { name: "25 inch", sku: "JR-25", priceCents: 4700, inventoryCount: 2, lowStockThreshold: 1, active: true, sortOrder: 1 }
+      ]
+    });
+    expect(product.has_variants).toBe(true);
+    expect(product.inventory_count).toBe(5);
+    const variants = await query<{ id: string; name: string; inventory_count: number }>("SELECT id,name,inventory_count FROM product_variants WHERE product_id=$1 ORDER BY sort_order", [product.id]);
+    const junior23 = variants.rows.find((variant) => variant.name === "23 inch")!;
+    const order = await createProductOrder({
+      clubId: fixture.club.id,
+      customerName: "Variant Shopper",
+      customerEmail: "variant@example.test",
+      paymentMethod: "pay_at_pickup",
+      items: [{ productId: product.id, productVariantId: junior23.id, quantity: 2 }]
+    });
+    expect(order.order.total_cents).toBe(9000);
+    expect((await one<{ inventory_count: number }>("SELECT inventory_count FROM product_variants WHERE id=$1", [junior23.id]))?.inventory_count).toBe(1);
+    expect((await one<{ inventory_count: number }>("SELECT inventory_count FROM products WHERE id=$1", [product.id]))?.inventory_count).toBe(3);
+
+    const confirmation = await one<{ status: string; provider: string; template: string }>(
+      "SELECT status,provider,template FROM transactional_emails WHERE order_id=$1 AND template='order_confirmation'",
+      [order.order.id]
+    );
+    expect(confirmation).toMatchObject({ status: "sent", provider: "log", template: "order_confirmation" });
+    expect((await sendOrderConfirmationEmail(order.order.id)).duplicate).toBe(true);
+    const emailCount = await one<{ count: string }>("SELECT count(*) FROM transactional_emails WHERE order_id=$1 AND template='order_confirmation'", [order.order.id]);
+    expect(Number(emailCount?.count)).toBe(1);
+    await query("UPDATE transactional_emails SET status='failed', error='simulated provider outage' WHERE order_id=$1 AND template='order_confirmation'", [order.order.id]);
+    expect((await sendOrderConfirmationEmail(order.order.id)).duplicate).toBe(false);
+    expect((await one<{ status: string; attempts: number }>("SELECT status,attempts FROM transactional_emails WHERE order_id=$1 AND template='order_confirmation'", [order.order.id]))).toMatchObject({ status: "sent", attempts: 2 });
+
+    await cancelOrder(order.order.id, fixture.club.id, fixture.ownerId, "customer changed size");
+    expect((await one<{ inventory_count: number }>("SELECT inventory_count FROM product_variants WHERE id=$1", [junior23.id]))?.inventory_count).toBe(3);
+    expect((await one<{ inventory_count: number }>("SELECT inventory_count FROM products WHERE id=$1", [product.id]))?.inventory_count).toBe(5);
+    const restoreEvent = await one<{ delta: number }>("SELECT delta FROM inventory_events WHERE order_id=$1 AND product_variant_id=$2 AND delta=2", [order.order.id, junior23.id]);
+    expect(restoreEvent?.delta).toBe(2);
+  });
+
+  it("writes manual inventory adjustments to the ledger and exposes low-stock alerts", async () => {
+    const fixture = await createFixtureClub({ slug: "shop-stock-alerts", ownerEmail: "stockalerts@example.test" });
+    const product = await upsertProduct({
+      clubId: fixture.club.id,
+      name: "Overgrips",
+      description: "stock test",
+      sku: "GRIP-1",
+      priceCents: 1200,
+      inventoryCount: 5,
+      lowStockThreshold: 2,
+      pickupInstructions: "front desk",
+      active: true
+    });
+    expect((await listLowStockAlerts(fixture.club.id)).some((alert) => alert.product_id === product.id)).toBe(false);
+    const adjusted = await adjustInventory({
+      clubId: fixture.club.id,
+      productId: product.id,
+      delta: -3,
+      reason: "cycle count correction",
+      actorUserId: fixture.ownerId
+    });
+    expect(adjusted.resultingInventory).toBe(2);
+    await expect(adjustInventory({
+      clubId: fixture.club.id,
+      productId: product.id,
+      delta: -3,
+      reason: "cannot go negative",
+      actorUserId: fixture.ownerId
+    })).rejects.toThrow("negative");
+    const alerts = await listLowStockAlerts(fixture.club.id);
+    expect(alerts.some((alert) => alert.product_id === product.id && alert.inventory_count === 2)).toBe(true);
+    let ledger = await listInventoryEvents(fixture.club.id, product.id);
+    expect(ledger.some((event) => event.delta === -3 && event.reason === "cycle count correction" && event.actor_name)).toBe(true);
+
+    await upsertProduct({
+      id: product.id,
+      clubId: fixture.club.id,
+      name: "Overgrips",
+      description: "stock test",
+      sku: "GRIP-1",
+      priceCents: 1200,
+      inventoryCount: 4,
+      lowStockThreshold: 2,
+      pickupInstructions: "front desk",
+      active: true,
+      actorUserId: fixture.ownerId
+    });
+    ledger = await listInventoryEvents(fixture.club.id, product.id);
+    expect(ledger.some((event) => event.delta === 2 && event.reason === "inventory edited in product form")).toBe(true);
   });
 });
 
@@ -451,6 +561,35 @@ describe("marketing analytics", () => {
     const otherDashboard = await getAnalyticsDashboard(other.club.id, 30, other.club.timezone);
     expect(otherDashboard.summary.pageviews).toBe(1);
     expect(otherDashboard.funnel.courtRentalsViews).toBe(0);
+  });
+
+  it("merges recognized shop revenue, units, top products, and storefront conversion into the dashboard", async () => {
+    const fixture = await createFixtureClub({ slug: "analytics-shop", ownerEmail: "analyticsshop@example.test" });
+    const product = await upsertProduct({
+      clubId: fixture.club.id,
+      name: "Restringing",
+      description: "analytics test",
+      priceCents: 3500,
+      inventoryCount: 4,
+      pickupInstructions: "front desk",
+      active: true
+    });
+    const order = await createProductOrder({
+      clubId: fixture.club.id,
+      customerName: "Analytics Shopper",
+      customerEmail: "shopanalytics@example.test",
+      paymentMethod: "pay_at_pickup",
+      items: [{ productId: product.id, quantity: 2 }]
+    });
+    await markOrderPaid(order.order.id, fixture.club.id, fixture.ownerId);
+    await query("UPDATE product_orders SET created_at=now()-interval '40 days' WHERE id=$1", [order.order.id]);
+    await insertEvent({ clubId: fixture.club.id, eventType: "pageview", path: "/shop", sessionId: "shop-session-1", visitorHash: "shop-hash-1", minutesAgo: 20 });
+    await insertEvent({ clubId: fixture.club.id, eventType: "shop_order_placed", path: "/shop", sessionId: "shop-session-1", visitorHash: "shop-hash-1", minutesAgo: 19 });
+
+    const dashboard = await getAnalyticsDashboard(fixture.club.id, 30, fixture.club.timezone);
+    expect(dashboard.shop.summary).toMatchObject({ orders: 1, revenueCents: 7000, units: 2, currency: "USD" });
+    expect(dashboard.shop.funnel).toEqual({ shopViews: 1, ordersPlaced: 1 });
+    expect(dashboard.shop.topProducts[0]).toMatchObject({ productName: "Restringing", variantName: "Standard", units: 2, revenueCents: 7000 });
   });
 
   it("records stripe-confirmed bookings into the funnel with a stable fallback session", async () => {

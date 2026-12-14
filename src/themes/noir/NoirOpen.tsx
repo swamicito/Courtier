@@ -5,6 +5,7 @@ import type { Club, SiteContent } from "@/lib/types";
 import type { loadSiteData } from "@/lib/services/public-site";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { HeroBackdrop, Marquee, NoirNav, Reveal } from "./client-bits";
+import { HeroFilm } from "./HeroFilm";
 
 type SiteData = Awaited<ReturnType<typeof loadSiteData>>;
 type Props = { club: Club; content: SiteContent; data: SiteData; preview?: boolean };
@@ -23,6 +24,8 @@ function posterUrl(asset: { poster_asset_id: string | null } | undefined) {
 export function NoirShell({ club, content, children, preview = false }: { club: Club; content: SiteContent; children: React.ReactNode; preview?: boolean }) {
   const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
   const logo = assetUrl(content.brand.logoAssetId);
+  const footerLogo = assetUrl(content.brand.footerLogoAssetId);
+  const mobileLogo = assetUrl(content.brand.mobileLogoAssetId);
   const tenantVars = {
     "--tenant-primary": "#17543A",
     "--tenant-accent": content.brand.accent,
@@ -33,10 +36,12 @@ export function NoirShell({ club, content, children, preview = false }: { club: 
     <div className="noir" style={tenantVars}>
       {preview ? <div className="tenant-preview-bar">Private draft preview — unpublished changes are not visible to the public.</div> : <AnalyticsTracker slug={club.slug} />}
       <div className="noir-grain" aria-hidden />
-      <NoirNav club={club} base={base} shopEnabled={content.features.shopEnabled} logo={logo} />
+      <NoirNav club={club} base={base} shopEnabled={content.features.shopEnabled} logo={logo} mobileLogo={mobileLogo} />
       <div style={{ flex: 1 }}>{children}</div>
       <footer className="noir-footer">
-        <div className="noir-footer-word" aria-hidden>{club.name}</div>
+        {footerLogo
+          ? <div className="noir-footer-logo" aria-hidden><img src={footerLogo} alt="" /></div>
+          : <div className="noir-footer-word" aria-hidden>{club.name}</div>}
         <div className="noir-footer-meta">
           <div>
             <strong>{club.name}</strong>
@@ -49,7 +54,7 @@ export function NoirShell({ club, content, children, preview = false }: { club: 
   );
 }
 
-function NoirRates({ club, content, data, link = true, base }: Props & { link?: boolean; base: string }) {
+function NoirRates({ content, data, link = true, base }: Props & { link?: boolean; base: string }) {
   return (
     <section className="noir-section">
       <Reveal>
@@ -272,37 +277,65 @@ export function NoirHomePage({ club, content, data, preview = false }: Props) {
   const heroVideoAsset = content.hero.videoAssetId ? data.assets[content.hero.videoAssetId] : undefined;
   const heroVideo = assetUrl(content.hero.videoAssetId);
   const heroPoster = posterUrl(heroVideoAsset) || heroImage;
+  const heroMobileVideoAsset = content.hero.mobileVideoAssetId ? data.assets[content.hero.mobileVideoAssetId] : undefined;
+  const heroMobileVideo = assetUrl(content.hero.mobileVideoAssetId);
+  const heroMobilePoster = posterUrl(heroMobileVideoAsset);
   const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
   const ordered = content.sections.filter((s) => s.visible).map((s) => s.id);
+  const renderSection = (section: string) => {
+    if (section === "rates") return <NoirRates key="rates" club={club} content={content} data={data} base={base} />;
+    if (section === "programs") return <NoirPrograms key="programs" data={data} />;
+    if (section === "announcements") return <NoirAnnouncements key="announcements" data={data} />;
+    if (section === "photos") return <NoirGallery key="photos" content={content} data={data} />;
+    if (section === "updates") return <NoirUpdates key="updates" data={data} home />;
+    if (section === "contact") return <NoirContact key="contact" club={club} data={data} />;
+    return null;
+  };
+  const filmActive = Boolean(heroVideo && heroPoster && sections.has("hero"));
+  const heroIndex = ordered.indexOf("hero");
+  // The film track carries the hero plus the next visible section as a
+  // scroll-scrubbed sequence; those sections render inside the track instead of standalone.
+  const filmSections = filmActive ? ordered.slice(heroIndex, heroIndex + 2) : [];
+  const filmCarried = new Set(filmSections.slice(1));
   return (
     <NoirShell club={club} content={content} preview={preview}>
       {ordered.map((section) => {
         if (section === "hero" && sections.has("hero")) {
+          const heroCopy = (
+            <>
+              <span className="noir-eyebrow noir-hero-eyebrow">Members & guests welcome</span>
+              <h1>{content.hero.headline || club.hero_headline || club.name}</h1>
+              <p className="noir-lede">{content.hero.subheadline || club.hero_subheadline || club.description}</p>
+              <div className="noir-hero-actions">
+                <Link className="noir-button" href={`${base}/court-rentals`}>{content.hero.ctaLabel}</Link>
+                <Link className="noir-button ghost" href={`${base}/contact`}>Contact the club</Link>
+              </div>
+            </>
+          );
+          if (filmActive) {
+            return [
+              <HeroFilm key="hero" src={heroVideo!} poster={heroPoster!} mobileSrc={heroMobileVideo} mobilePoster={heroMobilePoster}>
+                <div className="noir-film-hero">
+                  {heroCopy}
+                  <div className="noir-scroll-cue" aria-hidden><span />Scroll</div>
+                </div>
+                {filmCarried.size > 0 ? filmSections.slice(1).map((carried) => renderSection(carried)) : null}
+              </HeroFilm>,
+              <Marquee key="marquee" />
+            ];
+          }
           return [
             <section className="noir-hero" key="hero">
               <HeroBackdrop video={heroVideo} poster={heroPoster} />
               <div className="noir-hero-shade" aria-hidden />
-              <div className="noir-hero-inner">
-                <span className="noir-eyebrow noir-hero-eyebrow">Members & guests welcome</span>
-                <h1>{content.hero.headline || club.hero_headline || club.name}</h1>
-                <p className="noir-lede">{content.hero.subheadline || club.hero_subheadline || club.description}</p>
-                <div className="noir-hero-actions">
-                  <Link className="noir-button" href={`${base}/court-rentals`}>{content.hero.ctaLabel}</Link>
-                  <Link className="noir-button ghost" href={`${base}/contact`}>Contact the club</Link>
-                </div>
-              </div>
+              <div className="noir-hero-inner">{heroCopy}</div>
               <div className="noir-scroll-cue" aria-hidden><span />Scroll</div>
             </section>,
             <Marquee key="marquee" />
           ];
         }
-        if (section === "rates") return <NoirRates key="rates" club={club} content={content} data={data} base={base} />;
-        if (section === "programs") return <NoirPrograms key="programs" data={data} />;
-        if (section === "announcements") return <NoirAnnouncements key="announcements" data={data} />;
-        if (section === "photos") return <NoirGallery key="photos" content={content} data={data} />;
-        if (section === "updates") return <NoirUpdates key="updates" data={data} home />;
-        if (section === "contact") return <NoirContact key="contact" club={club} data={data} />;
-        return null;
+        if (filmCarried.has(section)) return null;
+        return renderSection(section);
       })}
     </NoirShell>
   );

@@ -9,7 +9,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   const { token } = await params;
   const order = await findOrderByPickupToken(token);
   if (!order) notFound();
-  const items = await many<{ product_name_snapshot: string; quantity: number; unit_price_cents: number }>(
+  const items = await many<{ id: string; product_name_snapshot: string; variant_name_snapshot: string; quantity: number; unit_price_cents: number }>(
     "SELECT * FROM product_order_items WHERE order_id=$1",
     [order.id]
   );
@@ -25,7 +25,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
           </div>
           <div className="card flat">
             <h3>Items</h3>
-            <ul className="order-items">{items.map((item) => <li key={item.product_name_snapshot}>{item.quantity} × {item.product_name_snapshot} — {formatMoney(item.unit_price_cents * item.quantity, order.currency)}</li>)}</ul>
+            <ul className="order-items">{items.map((item) => <li key={item.id}>{item.quantity} × {item.product_name_snapshot}{item.variant_name_snapshot ? ` · ${item.variant_name_snapshot}` : ""} — {formatMoney(item.unit_price_cents * item.quantity, order.currency)}</li>)}</ul>
           </div>
           <div className="card flat">
             <h3>Pickup instructions</h3>
