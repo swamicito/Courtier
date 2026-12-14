@@ -113,6 +113,7 @@ export type Club = {
   slug: string;
   name: string;
   timezone: string;
+  waiver_text: string | null;
   contact_email: string | null;
   phone: string | null;
   address_line1: string | null;

@@ -5,6 +5,7 @@ import { loadSiteData } from "@/lib/services/public-site";
 import { RatesPage } from "@/components/TenantSite";
 import { BookingWidget } from "@/components/BookingWidget";
 import { isoDateToday } from "@/lib/time";
+import { waiverTextForClub } from "@/lib/services/waivers";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function CourtRentals({ params }: { params: Promise<{ slug:
   const data = await loadSiteData(club, false);
   return (
     <RatesPage club={club} content={published.content} data={data}>
-      <BookingWidget slug={club.slug} initialDate={isoDateToday(club.timezone)} />
+      <BookingWidget slug={club.slug} initialDate={isoDateToday(club.timezone)} waiverText={waiverTextForClub(club)} />
     </RatesPage>
   );
 }

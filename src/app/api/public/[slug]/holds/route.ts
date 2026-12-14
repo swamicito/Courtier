@@ -5,6 +5,7 @@ import { getPublishedSiteContent } from "@/lib/services/content";
 import { createBookingHold } from "@/lib/services/bookings";
 import { getPaymentSettings } from "@/lib/services/payments";
 import { recordRequestAnalyticsEvent } from "@/lib/services/analytics";
+import { createWaiver, waiverTextForClub } from "@/lib/services/waivers";
 
 const bodySchema = z.object({
   courtId: z.string().uuid(),
@@ -13,7 +14,11 @@ const bodySchema = z.object({
   customerName: z.string().min(1).max(120),
   customerEmail: z.string().email(),
   customerPhone: z.string().max(40).optional().default(""),
-  analyticsSessionId: z.string().max(80).optional().default("")
+  analyticsSessionId: z.string().max(80).optional().default(""),
+  waiver: z.object({
+    signatureImage: z.string().min(100).max(400000),
+    agreedCheckbox: z.literal(true)
+  })
 });
 
 export async function POST(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
@@ -33,6 +38,17 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
       customerName: body.customerName,
       customerEmail: body.customerEmail,
       customerPhone: body.customerPhone
+    });
+    const waiverText = waiverTextForClub(club);
+    await createWaiver({
+      clubId: club.id,
+      holdId: result.hold.id,
+      signerName: body.customerName,
+      signerEmail: body.customerEmail,
+      waiverText,
+      signatureImage: body.waiver.signatureImage,
+      userAgent: request.headers.get("user-agent") || "",
+      ipAddress: (request.headers.get("x-forwarded-for") || "").split(",")[0].trim()
     });
     await recordRequestAnalyticsEvent(request, {
       clubId: club.id,

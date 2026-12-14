@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { analyticsSessionId } from "@/lib/analytics-client";
+import { SignaturePad } from "@/components/SignaturePad";
 
 type Slot = { startsAt: string; endsAt: string; display: string; priceCents: number };
 type CourtAvailability = { court: { id: string; name: string; surface: string; indoor: boolean }; slots: Slot[] };
@@ -17,7 +18,7 @@ type HoldResponse = {
   error?: string;
 };
 
-export function BookingWidget({ slug, initialDate }: { slug: string; initialDate: string }) {
+export function BookingWidget({ slug, initialDate, waiverText }: { slug: string; initialDate: string; waiverText?: string }) {
   const [date, setDate] = useState(initialDate);
   const [duration, setDuration] = useState(60);
   const [availabilityResult, setAvailabilityResult] = useState<{ key: string; data?: Availability; error?: string } | null>(null);
@@ -29,6 +30,8 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
   const [customerPhone, setCustomerPhone] = useState("");
   const [hold, setHold] = useState<HoldResponse | null>(null);
   const [checkoutMessage, setCheckoutMessage] = useState("");
+  const [signature, setSignature] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const availabilityKey = `${date}|${duration}`;
 
   useEffect(() => {
@@ -52,6 +55,8 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
     setHold(null);
     setHoldError("");
     setCheckoutMessage("");
+    setSignature("");
+    setAgreed(false);
   }
 
   const currentAvailability = availabilityResult?.key === availabilityKey ? availabilityResult : null;
@@ -78,7 +83,8 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
           customerName,
           customerEmail,
           customerPhone,
-          analyticsSessionId: analyticsSessionId()
+          analyticsSessionId: analyticsSessionId(),
+          waiver: { signatureImage: signature, agreedCheckbox: agreed }
         })
       });
       const body = await response.json();
@@ -158,7 +164,18 @@ export function BookingWidget({ slug, initialDate }: { slug: string; initialDate
                     <div className="field"><label>Email</label><input type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} autoComplete="email" /></div>
                     <div className="field full"><label>Phone (optional)</label><input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} autoComplete="tel" /></div>
                   </div>
-                  <button className="button" type="button" disabled={loading || !customerName || !customerEmail} onClick={createHold}>Hold this court</button>
+                  {waiverText ? (
+                    <div className="field full stack" style={{ gap: 8 }}>
+                      <label style={{ fontWeight: 600 }}>Liability waiver — required</label>
+                      <div className="waiver-box">{waiverText}</div>
+                      <label className="row" style={{ gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
+                        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
+                        <span className="small">I have read and agree to the liability waiver above, and I understand that my drawn signature is legally binding.</span>
+                      </label>
+                      <SignaturePad onChange={setSignature} />
+                    </div>
+                  ) : null}
+                  <button className="button" type="button" disabled={loading || !customerName || !customerEmail || (waiverText ? !agreed || !signature : false)} onClick={createHold}>Sign and hold this court</button>
                 </div>
               ) : <p className="muted">Select an available start time to continue.</p>}
             </div>

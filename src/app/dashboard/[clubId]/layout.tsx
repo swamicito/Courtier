@@ -18,6 +18,7 @@ export default async function ClubDashboardLayout({ children, params }: { childr
     ["Site builder", `/dashboard/${clubId}/site`],
     ["Content", `/dashboard/${clubId}/content`],
     ["Calendar", `/dashboard/${clubId}/calendar`],
+    ["Waivers", `/dashboard/${clubId}/waivers`],
     ["Payments", `/dashboard/${clubId}/payments`],
     ["Pro shop", `/dashboard/${clubId}/shop`],
     ["Settings", `/dashboard/${clubId}/settings`],
