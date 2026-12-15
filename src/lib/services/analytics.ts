@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { many, one, query } from "@/lib/db";
 
-export type AnalyticsEventType = "pageview" | "engagement" | "availability_check" | "hold_created" | "booking_confirmed" | "shop_order_placed";
+export type AnalyticsEventType = "pageview" | "engagement" | "availability_check" | "hold_created" | "booking_confirmed" | "shop_order_placed" | "partner_click";
 export type AnalyticsRangeDays = 7 | 30 | 90;
 
 type RequestLike = {

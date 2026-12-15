@@ -71,7 +71,6 @@ async function main() {
     const slots = occ.get(courtId)?.get(day) || [];
     return !slots.some(([bs, be]) => s < be && e > bs);
   };
-  const minutesOf = (d: Date) => (d.getUTCHours() - ET_OFFSET_HOURS) * 60 + d.getUTCMinutes();
 
   async function addBlock(day: number, courtIdx: number, startH: number, endH: number, title: string, type: "lesson" | "contract" | "maintenance") {
     const court = courts[courtIdx];
@@ -239,7 +238,8 @@ async function main() {
         h, w: h < 9 ? 2 : h < 12 ? 4 : h < 16 ? 5 : h < 20 ? 9 : 6
       }));
       const totalW = hourWeights.reduce((s, x) => s + x.w, 0);
-      let r = Math.random() * totalW, acc = 0, hour = 12;
+      const r = Math.random() * totalW;
+      let acc = 0, hour = 12;
       for (const x of hourWeights) { acc += x.w; if (r <= acc) { hour = x.h; break; } }
       const minute = Math.floor(Math.random() * 60);
       const ref = pick(referrers);

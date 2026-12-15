@@ -47,7 +47,6 @@ export default async function WaiversPage({ params }: { params: Promise<{ clubId
                   </td>
                   <td style={{ padding: "10px 14px" }} className="small muted">{w.waiver_hash}</td>
                   <td style={{ padding: "10px 14px" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={w.signature_image} alt={`Signature of ${w.signer_name}`} style={{ height: 34, background: "#fff", borderRadius: 4, border: "1px solid rgba(23,33,27,0.12)" }} />
                   </td>
                 </tr>

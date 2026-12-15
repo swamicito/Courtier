@@ -6,6 +6,7 @@ import type { loadSiteData } from "@/lib/services/public-site";
 import { BallMark, CourtMark } from "@/components/BrandLogo";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { NoirHomePage, NoirRatesPage, NoirAdultProgramsPage, NoirJuniorProgramsPage, NoirUpdatesPage, NoirContactPage, NoirShopPageShell } from "@/themes/noir/NoirOpen";
+import { ClubhouseHomePage } from "@/themes/clubhouse/ClubhouseHome";
 
 type SiteData = Awaited<ReturnType<typeof loadSiteData>>;
 
@@ -223,6 +224,7 @@ function ContactSection({ club, data }: { club: Club; data: SiteData }) {
 
 export function HomePage({ club, content, data, preview = false }: { club: Club; content: SiteContent; data: SiteData; preview?: boolean }) {
   if (content.theme === "noir-open") return <NoirHomePage club={club} content={content} data={data} preview={preview} />;
+  if (content.theme === "clubhouse") return <ClubhouseHomePage club={club} content={content} data={data} preview={preview} />;
   const sections = new Map(content.sections.filter((s) => s.visible).map((s) => [s.id, s]));
   const heroImage = assetUrl(content.hero.imageAssetId);
   const heroVideoAsset = content.hero.videoAssetId ? data.assets[content.hero.videoAssetId] : undefined;
