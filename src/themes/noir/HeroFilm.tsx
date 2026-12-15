@@ -27,10 +27,11 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
       disconnect = undefined;
       if (!motion.matches) return;
 
-      // Narrow/touch devices get continuous playback: hardware decoders are
-      // built for forward play, not rapid seeking, so scroll-scrubbing stutters
-      // on phones. The scroll-linked parallax and dimming still apply.
-      const scrub = !narrow.matches;
+      // Scrub everywhere, including phones — the mobile hero encode uses dense
+      // keyframes so seeks are cheap. Weak hardware self-degrades to playback
+      // below. Bonus: scrubbing never needs autoplay permission, so
+      // autoplay-blocking browsers (Brave) get the full effect untouched.
+      let scrub = true;
       let frame = 0;
       let visible = false;
       let progress = -1;
@@ -42,7 +43,9 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
       }
 
       function seek(now: number) {
-        if (!visible || video.seeking || !Number.isFinite(video.duration)) return;
+        if (!visible || !Number.isFinite(video.duration)) return;
+        seekAttempts += 1;
+        if (video.seeking) { seekDropped += 1; armDegradeCheck(); return; }
         const time = progress * Math.max(0, video.duration - 1 / 24);
         if (Math.abs(video.currentTime - time) < 1 / 48) return;
         // Keep the transform at display refresh rate but leave time to decode each seek.
@@ -81,6 +84,56 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
         video.style.opacity = "0";
       }
 
+      let playbackStarted = false;
+      function startPlayback() {
+        if (playbackStarted) return;
+        playbackStarted = true;
+        video.loop = true;
+        video.muted = true;
+        const tryPlay = () => {
+          const attempt = video.play();
+          if (attempt) attempt.then(() => { video.style.opacity = ""; }).catch(() => { video.style.opacity = "0"; });
+        };
+        tryPlay();
+        // Autoplay-blocked browsers reject the first play() but must allow
+        // playback after any user gesture — retry on first touch or scroll.
+        const retry = () => {
+          if (!video.paused) {
+            window.removeEventListener("pointerdown", retry);
+            window.removeEventListener("touchstart", retry);
+            window.removeEventListener("scroll", retry);
+            return;
+          }
+          video.muted = true;
+          video.style.opacity = "";
+          const attempt = video.play();
+          if (attempt) attempt.then(() => {
+            window.removeEventListener("pointerdown", retry);
+            window.removeEventListener("touchstart", retry);
+            window.removeEventListener("scroll", retry);
+          }).catch(() => {});
+        };
+        window.addEventListener("pointerdown", retry, { passive: true });
+        window.addEventListener("touchstart", retry, { passive: true });
+        window.addEventListener("scroll", retry, { passive: true });
+      }
+
+      // Self-degrading scrub: if the decoder cannot keep up with seeks (most
+      // seeks dropped because a previous seek is still in flight), fall back
+      // to plain playback — a moving film beats a stuttering one.
+      let seekAttempts = 0;
+      let seekDropped = 0;
+      let degradeTimer = 0;
+      function armDegradeCheck() {
+        if (degradeTimer) return;
+        degradeTimer = window.setTimeout(() => {
+          if (scrub && seekAttempts > 12 && seekDropped / seekAttempts > 0.6) {
+            scrub = false;
+            if (visible) startPlayback();
+          }
+        }, 3500);
+      }
+
       const observer = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
         if (!visible) {
@@ -91,32 +144,7 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
         }
         const wanted = effectiveSrc();
         if (video.getAttribute("src") !== wanted) video.src = wanted;
-        if (!scrub) {
-          video.loop = true;
-          video.muted = true;
-          const tryPlay = () => {
-            const attempt = video.play();
-            if (attempt) attempt.then(() => { video.style.opacity = ""; }).catch(() => { video.style.opacity = "0"; });
-          };
-          tryPlay();
-          // Autoplay-blocked browsers (e.g. Brave) reject the first play() but
-          // must allow playback after any user gesture — retry on first touch
-          // or scroll, which on a phone is effectively immediate.
-          const retry = () => {
-            if (!video.paused) { window.removeEventListener("pointerdown", retry); window.removeEventListener("touchstart", retry); window.removeEventListener("scroll", retry); return; }
-            video.muted = true;
-            video.style.opacity = "";
-            const attempt = video.play();
-            if (attempt) attempt.then(() => {
-              window.removeEventListener("pointerdown", retry);
-              window.removeEventListener("touchstart", retry);
-              window.removeEventListener("scroll", retry);
-            }).catch(() => {});
-          };
-          window.addEventListener("pointerdown", retry, { passive: true });
-          window.addEventListener("touchstart", retry, { passive: true });
-          window.addEventListener("scroll", retry, { passive: true });
-        }
+        if (!scrub) startPlayback();
         schedule();
       });
       observer.observe(section);
@@ -126,12 +154,10 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
       window.addEventListener("scroll", schedule, { passive: true });
       window.addEventListener("resize", schedule);
       document.addEventListener("visibilitychange", schedule);
-      if (!scrub) {
-        // playback mode: keep parallax/dim easing alive while visible
-        const tick = () => { if (visible && !document.hidden) { if (!frame) frame = requestAnimationFrame(update); } };
-        video.addEventListener("playing", tick);
-        window.addEventListener("scroll", tick, { passive: true });
-      }
+      // playback fallback: keep parallax/dim easing alive while visible
+      const tick = () => { if (!scrub && visible && !document.hidden) { if (!frame) frame = requestAnimationFrame(update); } };
+      video.addEventListener("playing", tick);
+      window.addEventListener("scroll", tick, { passive: true });
       disconnect = () => {
         observer.disconnect();
         cancelAnimationFrame(frame);
