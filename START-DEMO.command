@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click when you arrive — verifies server + tunnel, prints the demo URL.
+# Double-click when you arrive — starts server + tunnel, prints URL, opens QR code.
 cd "$(dirname "$0")"
 echo "── Courtier demo check ──"
 
@@ -17,28 +17,37 @@ else
   echo "✓ server started"
 fi
 
-# tunnel runs as a launchd service — reload it if it died
-if ! launchctl list 2>/dev/null | grep -q courtier.demotunnel; then
-  launchctl load ~/Library/LaunchAgents/com.courtier.demotunnel.plist 2>/dev/null
-  sleep 8
-fi
-if curl -s --max-time 8 -o /dev/null "https://courtier-westfield-demo.loca.lt/signin"; then
-  echo "✓ tunnel live"
-else
-  echo "… tunnel restarting, give it 10 seconds and check the URL below"
-  launchctl unload ~/Library/LaunchAgents/com.courtier.demotunnel.plist 2>/dev/null
-  launchctl load ~/Library/LaunchAgents/com.courtier.demotunnel.plist 2>/dev/null
-fi
+# (re)start the pinggy tunnel — free tier expires after 60 min, so fresh is fine
+pkill -f "pinggy" 2>/dev/null; sleep 1
+ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -o ServerAliveInterval=15 -p 443 -R0:localhost:3100 a.pinggy.io < /dev/null > /tmp/pinggy.log 2>&1 & disown
+echo "… tunnel connecting"
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  URL=$(cat /tmp/pinggy.log 2>/dev/null | tr -d '\033' | sed 's/\[[0-9;]*[a-zA-Z]//g' | grep -oE "https://[a-z0-9-]+\.run\.pinggy-free\.link" | head -1)
+  [ -n "$URL" ] && break
+  sleep 2
+done
 
 echo ""
-IP=$(ipconfig getifaddr en0 2>/dev/null); [ -z "$IP" ] && IP=$(ipconfig getifaddr en1 2>/dev/null)
-echo "╔══════════════════════════════════════════════════════════╗"
-echo "║  RELIABLE — phone + laptop on same network:              ║"
-echo "║  http://$IP:3100/clubs/westfield-indoor-tennis-club"
-echo "║                                                          ║"
-echo "║  INTERNET URL (flaky free tier, use as backup):          ║"
-echo "║  https://courtier-westfield-demo.loca.lt                 ║"
-echo "║  Sign in: add /signin → Use demo identity → Westfield    ║"
-echo "╚══════════════════════════════════════════════════════════╝"
+if [ -n "$URL" ]; then
+  FULL="$URL/w"
+  python3 -c "
+import segno
+q = segno.make('$FULL', error='m')
+q.save('DEMO-QR.png', scale=12, border=2, dark='#1a1a1a', light='white')
+" 2>/dev/null
+  echo "╔══════════════════════════════════════════════════════════╗"
+  echo "║  OWNER'S PHONE: open DEMO-QR.png — they scan it          ║"
+  echo "║  or type: $FULL"
+  echo "║                                                          ║"
+  echo "║  Sign-in beat: add /signin → Use demo identity           ║"
+  echo "║  (tunnel expires 60 min after this script runs —         ║"
+  echo "║   re-run this script for a fresh one)                    ║"
+  echo "╚══════════════════════════════════════════════════════════╝"
+  open DEMO-QR.png 2>/dev/null
+else
+  echo "!! tunnel failed to provision — check /tmp/pinggy.log"
+  IP=$(ipconfig getifaddr en0 2>/dev/null)
+  echo "   fallback, same-network only: http://$IP:3100/w"
+fi
 echo ""
 echo "Keep the laptop awake while demoing (lid open)."
