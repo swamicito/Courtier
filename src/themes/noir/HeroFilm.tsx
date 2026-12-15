@@ -27,6 +27,10 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
       disconnect = undefined;
       if (!motion.matches) return;
 
+      // Narrow/touch devices get continuous playback: hardware decoders are
+      // built for forward play, not rapid seeking, so scroll-scrubbing stutters
+      // on phones. The scroll-linked parallax and dimming still apply.
+      const scrub = !narrow.matches;
       let frame = 0;
       let visible = false;
       let progress = -1;
@@ -65,7 +69,7 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
         // The film carries the opening sections, so it darkens progressively for
         // readability and lands exactly on the page background as the track ends.
         dimmer.style.opacity = String(progress * progress * (3 - 2 * progress));
-        seek(now);
+        if (scrub) seek(now);
         if (progress !== target) schedule();
       }
 
@@ -82,10 +86,16 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
         if (!visible) {
           lastTime = 0;
           progress = -1;
+          if (!scrub && !video.paused) video.pause();
           return;
         }
         const wanted = effectiveSrc();
         if (video.getAttribute("src") !== wanted) video.src = wanted;
+        if (!scrub) {
+          video.loop = true;
+          const attempt = video.play();
+          if (attempt) attempt.catch(() => { video.style.opacity = "0"; });
+        }
         schedule();
       });
       observer.observe(section);
@@ -95,6 +105,12 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
       window.addEventListener("scroll", schedule, { passive: true });
       window.addEventListener("resize", schedule);
       document.addEventListener("visibilitychange", schedule);
+      if (!scrub) {
+        // playback mode: keep parallax/dim easing alive while visible
+        const tick = () => { if (visible && !document.hidden) { if (!frame) frame = requestAnimationFrame(update); } };
+        video.addEventListener("playing", tick);
+        window.addEventListener("scroll", tick, { passive: true });
+      }
       disconnect = () => {
         observer.disconnect();
         cancelAnimationFrame(frame);

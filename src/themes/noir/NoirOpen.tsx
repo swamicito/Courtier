@@ -57,13 +57,15 @@ export function NoirShell({ club, content, children, preview = false }: { club: 
 function NoirRates({ content, data, link = true, base }: Props & { link?: boolean; base: string }) {
   return (
     <section className="noir-section">
-      <Reveal>
-        <div className="noir-section-head">
-          <span className="noir-eyebrow">Court rentals</span>
-          <h2>Court time,<br /><em>on your terms.</em></h2>
-          {link ? <Link className="noir-button" href={`${base}/court-rentals`}>Check availability</Link> : null}
-        </div>
-      </Reveal>
+      {link ? (
+        <Reveal>
+          <div className="noir-section-head">
+            <span className="noir-eyebrow">Court rentals</span>
+            <h2>Court time,<br /><em>on your terms.</em></h2>
+            <Link className="noir-button" href={`${base}/court-rentals`}>Check availability</Link>
+          </div>
+        </Reveal>
+      ) : null}
       {content.copy.rentalsIntro ? <Reveal delay={60}><p className="noir-lede">{content.copy.rentalsIntro}</p></Reveal> : null}
       <div className="noir-rates-grid">
         <Reveal delay={80}>

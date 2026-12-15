@@ -1011,3 +1011,18 @@ tbody tr:hover { background: #faf8f0; }
 
 .signature-canvas { border: 1px dashed rgba(23,33,27,0.35); border-radius: 10px; background: #fff; cursor: crosshair; display: block; }
 .waiver-box { max-height: 150px; overflow-y: auto; border: 1px solid rgba(23,33,27,0.16); border-radius: 10px; padding: 12px 14px; font-size: 0.82rem; line-height: 1.5; white-space: pre-wrap; background: rgba(23,33,27,0.03); color: rgba(23,33,27,0.85); }
+
+/* Noir booking surface interior — the paper slip, refined */
+.noir-booking-surface .slot-button {
+  border-color: rgba(23,33,27,0.2); background: #fff;
+}
+.noir-booking-surface .slot-button:hover { border-color: #17211b; }
+.noir-booking-surface .slot-button.selected {
+  background: var(--noir-accent); border-color: var(--noir-accent); color: #17211b;
+  box-shadow: 0 4px 14px rgba(216,233,78,0.45);
+}
+.noir-booking-surface .tenant-card { background: rgba(255,255,255,0.55); }
+.noir-booking-surface .waiver-box { background: #fff; }
+.noir-booking-surface .signature-canvas { border-color: rgba(23,33,27,0.45); }
+.noir-booking-surface .section-head h2 { letter-spacing: -0.02em; }
+.noir-booking-surface input[type="checkbox"] { accent-color: #17211b; width: 16px; height: 16px; }
