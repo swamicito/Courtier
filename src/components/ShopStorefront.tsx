@@ -72,7 +72,7 @@ function displayPrice(product: Product) {
   return min === max ? formatMoney(min, product.currency) : `${formatMoney(min, product.currency)}–${formatMoney(max, product.currency)}`;
 }
 
-export function ShopStorefront({ slug, products }: { slug: string; products: Product[] }) {
+export function ShopStorefront({ slug, products, stripeEnabled = false }: { slug: string; products: Product[]; stripeEnabled?: boolean }) {
   const sellables = useMemo(() => flattenSellableItems(products), [products]);
   const sellableByKey = useMemo(() => new Map(sellables.map((item) => [item.key, item])), [sellables]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -96,7 +96,7 @@ export function ShopStorefront({ slug, products }: { slug: string; products: Pro
     setQuantities((current) => ({ ...current, [item.key]: quantity }));
   }
 
-  async function submitOrder() {
+  async function submitOrder(paymentMethod: "pay_at_pickup" | "stripe" = "pay_at_pickup") {
     setLoading(true);
     setMessage("");
     setOrderUrl("");
@@ -108,13 +108,17 @@ export function ShopStorefront({ slug, products }: { slug: string; products: Pro
           customerName,
           customerEmail,
           customerPhone,
-          paymentMethod: "pay_at_pickup",
+          paymentMethod,
           items,
           analyticsSessionId: analyticsSessionId()
         })
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Order failed");
+      if (body.checkoutUrl) {
+        window.location.href = body.checkoutUrl;
+        return;
+      }
       setOrderUrl(body.orderUrl);
       setMessage(`Order placed. Total ${formatMoney(body.totalCents)}. A confirmation email is on its way if email is configured; keep your secure pickup link too.`);
       setQuantities({});
@@ -172,7 +176,10 @@ export function ShopStorefront({ slug, products }: { slug: string; products: Pro
           <div className="field"><label>Name</label><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} autoComplete="name" /></div>
           <div className="field"><label>Email</label><input type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} autoComplete="email" /></div>
           <div className="field"><label>Phone</label><input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} autoComplete="tel" /></div>
-          <button className="button" type="button" disabled={loading || !items.length || !customerName || !customerEmail} onClick={submitOrder}>{loading ? "Placing order…" : "Reserve for pickup"}</button>
+          <button className="button" type="button" disabled={loading || !items.length || !customerName || !customerEmail} onClick={() => submitOrder("pay_at_pickup")}>{loading ? "Placing order…" : "Reserve for pickup"}</button>
+          {stripeEnabled ? (
+            <button className="button secondary" type="button" disabled={loading || !items.length || !customerName || !customerEmail} onClick={() => submitOrder("stripe")}>{loading ? "Placing order…" : "Pay by card now"}</button>
+          ) : null}
           {message ? <div className={`form-message ${orderUrl ? "ok" : "error"}`}>{message}</div> : null}
           {orderUrl ? <a className="button secondary" href={orderUrl}>View secure order link</a> : null}
           <p className="small muted">Inventory is decremented atomically when the order is placed. Unpaid expired orders restore inventory automatically.</p>

@@ -4,6 +4,7 @@ import { getPublishedSiteContent } from "@/lib/services/content";
 import { loadSiteData } from "@/lib/services/public-site";
 import { ShopPageShell } from "@/components/TenantSite";
 import { ShopStorefront } from "@/components/ShopStorefront";
+import { getPaymentSettings } from "@/lib/services/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +15,10 @@ export default async function Shop({ params }: { params: Promise<{ slug: string 
   const published = await getPublishedSiteContent(club.id);
   if (!published || !published.content.features.shopEnabled) notFound();
   const data = await loadSiteData(club, false);
+  const paymentSettings = await getPaymentSettings(club.id);
   return (
     <ShopPageShell club={club} content={published.content}>
-      <ShopStorefront slug={club.slug} products={data.products.map((p) => ({
+      <ShopStorefront slug={club.slug} stripeEnabled={!!paymentSettings?.stripe_enabled} products={data.products.map((p) => ({
         id: p.id,
         name: p.name,
         description: p.description,

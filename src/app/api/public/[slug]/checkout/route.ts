@@ -39,7 +39,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
       return NextResponse.json({ bookingUrl: `/booking/${body.guestToken}`, status: "confirmed" });
     }
     if (!settings?.stripe_enabled) return NextResponse.json({ error: "Hosted card payment is not enabled" }, { status: 400 });
-    const session = await createCourtCheckoutSession({ clubId: club.id, clubSlug: club.slug, clubName: club.name, hold, guestToken: body.guestToken, analyticsSessionId: body.analyticsSessionId });
+    const session = await createCourtCheckoutSession({ clubId: club.id, clubSlug: club.slug, clubName: club.name, hold, guestToken: body.guestToken, analyticsSessionId: body.analyticsSessionId, baseUrl: request.nextUrl.origin });
     return NextResponse.json({ checkoutUrl: session.url, status: "redirect" });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Checkout failed" }, { status: 400 });

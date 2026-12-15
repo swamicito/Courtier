@@ -4,6 +4,7 @@ import { many, one, query, transaction, isUniqueViolation } from "@/lib/db";
 import type { CourtEvent } from "@/lib/types";
 import { convertHoldToReservation, markHoldExpired } from "@/lib/services/bookings";
 import { recordStripeBookingConfirmed } from "@/lib/services/analytics";
+import { markOrderPaid } from "@/lib/services/shop";
 
 export type PaymentRow = {
   id: string;
@@ -141,10 +142,11 @@ export async function createCourtCheckoutSession(input: {
   hold: CourtEvent;
   guestToken: string;
   analyticsSessionId?: string;
+  baseUrl?: string;
 }) {
   const settings = await getPaymentSettings(input.clubId);
   if (!settings?.stripe_enabled) throw new Error("Stripe is not enabled for this club");
-  const base = process.env.APP_BASE_URL || "http://localhost:3000";
+  const base = input.baseUrl || process.env.APP_BASE_URL || "http://localhost:3000";
   const stripe = stripeClient();
   const amount = input.hold.quoted_total_cents;
   if (!amount || amount <= 0) throw new Error("Quoted price is missing");
@@ -187,6 +189,49 @@ export async function createCourtCheckoutSession(input: {
   return session;
 }
 
+export async function createShopCheckoutSession(input: {
+  clubId: string;
+  clubSlug: string;
+  clubName: string;
+  order: { id: string; total_cents: number; currency: string; customer_email: string | null };
+  items: { productName: string; variantName?: string; quantity: number; unitPriceCents: number }[];
+  pickupToken: string;
+  analyticsSessionId?: string;
+  baseUrl?: string;
+}) {
+  const settings = await getPaymentSettings(input.clubId);
+  if (!settings?.stripe_enabled) throw new Error("Stripe is not enabled for this club");
+  const base = input.baseUrl || process.env.APP_BASE_URL || "http://localhost:3000";
+  const stripe = stripeClient();
+  if (!input.order.total_cents || input.order.total_cents <= 0) throw new Error("Order total is missing");
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    customer_email: input.order.customer_email || undefined,
+    client_reference_id: input.order.id,
+    success_url: `${base}/order/${input.pickupToken}?checkout=success`,
+    cancel_url: `${base}/clubs/${input.clubSlug}/shop?checkout=cancelled`,
+    line_items: input.items.map((item) => ({
+      quantity: item.quantity,
+      price_data: {
+        currency: input.order.currency.toLowerCase(),
+        unit_amount: item.unitPriceCents,
+        product_data: {
+          name: item.variantName ? `${item.productName} — ${item.variantName}` : item.productName,
+          description: `Pickup at ${input.clubName}`
+        }
+      }
+    })),
+    metadata: {
+      type: "shop_order",
+      club_id: input.clubId,
+      order_id: input.order.id,
+      analytics_session_id: input.analyticsSessionId || ""
+    }
+  });
+  if (!session.url) throw new Error("Stripe did not return a hosted checkout URL");
+  return session;
+}
+
 function constructStripeEvent(payload: string, signature: string) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) throw new Error("Stripe webhook secret is not configured");
@@ -202,6 +247,39 @@ export function stripeWebhookTestSignature(payload: string, secret: string, time
 export async function processStripeEvent(event: Stripe.Event) {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
+    if (session.metadata?.type === "shop_order") {
+      const clubId = session.metadata.club_id;
+      const orderId = session.metadata.order_id;
+      if (!clubId || !orderId) return "missing_metadata";
+      const order = await one<{ id: string; status: string; total_cents: number; currency: string }>("SELECT * FROM product_orders WHERE id = $1 AND club_id = $2", [orderId, clubId]);
+      if (!order) return "order_not_found";
+      const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+      const amount = session.amount_total || order.total_cents || 0;
+      if (!paymentIntentId || amount <= 0) return "missing_payment_intent";
+      if (order.status !== "pending_payment") {
+        await insertStripePaymentIdempotently({
+          clubId,
+          productOrderId: order.id,
+          amountCents: amount,
+          currency: (session.currency || order.currency || "USD").toUpperCase(),
+          paymentIntentId,
+          status: "late_needs_review",
+          notes: "Payment completed but the order was no longer pending; review or refund."
+        });
+        return "late_payment_needs_review";
+      }
+      await markOrderPaid(order.id, clubId);
+      await insertStripePaymentIdempotently({
+        clubId,
+        productOrderId: order.id,
+        amountCents: amount,
+        currency: (session.currency || order.currency || "USD").toUpperCase(),
+        paymentIntentId,
+        status: "succeeded",
+        notes: "Stripe Checkout payment"
+      });
+      return "order_paid";
+    }
     if (session.metadata?.type !== "court_booking") return "ignored";
     const clubId = session.metadata.club_id;
     const holdId = session.metadata.hold_id;
@@ -269,7 +347,8 @@ export async function processStripeEvent(event: Stripe.Event) {
 
 async function insertStripePaymentIdempotently(input: {
   clubId: string;
-  courtEventId: string;
+  courtEventId?: string;
+  productOrderId?: string;
   amountCents: number;
   currency: string;
   paymentIntentId: string;
@@ -278,9 +357,9 @@ async function insertStripePaymentIdempotently(input: {
 }) {
   try {
     await query(
-      `INSERT INTO payments(club_id,court_event_id,amount_cents,currency,method,status,provider,provider_payment_id,idempotency_key,notes)
-       VALUES ($1,$2,$3,$4,'stripe',$5,'stripe',$6,$7,$8)`,
-      [input.clubId, input.courtEventId, input.amountCents, input.currency, input.status, input.paymentIntentId, `stripe:${input.paymentIntentId}`, input.notes]
+      `INSERT INTO payments(club_id,court_event_id,product_order_id,amount_cents,currency,method,status,provider,provider_payment_id,idempotency_key,notes)
+       VALUES ($1,$2,$3,$4,$5,'stripe',$6,'stripe',$7,$8,$9)`,
+      [input.clubId, input.courtEventId || null, input.productOrderId || null, input.amountCents, input.currency, input.status, input.paymentIntentId, `stripe:${input.paymentIntentId}`, input.notes]
     );
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getClubBySlug } from "@/lib/db/tenancy";
 import { getPublishedSiteContent } from "@/lib/services/content";
 import { recordRequestAnalyticsEvent } from "@/lib/services/analytics";
-import { createProductOrder } from "@/lib/services/shop";
+import { createProductOrder, getOrderDetail } from "@/lib/services/shop";
+import { createShopCheckoutSession, getPaymentSettings } from "@/lib/services/payments";
 
 const bodySchema = z.object({
   customerName: z.string().min(1),
@@ -38,6 +39,33 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
       path: "/shop",
       sessionId: body.analyticsSessionId
     });
+    if (body.paymentMethod === "stripe") {
+      const settings = await getPaymentSettings(club.id);
+      if (!settings?.stripe_enabled) return NextResponse.json({ error: "Hosted card payment is not enabled" }, { status: 400 });
+      const detail = await getOrderDetail(result.order.id, club.id);
+      const session = await createShopCheckoutSession({
+        clubId: club.id,
+        clubSlug: club.slug,
+        clubName: club.name,
+        order: result.order,
+        items: (detail?.items || []).map((item) => ({
+          productName: item.product_name_snapshot,
+          variantName: item.variant_name_snapshot || undefined,
+          quantity: item.quantity,
+          unitPriceCents: item.unit_price_cents
+        })),
+        pickupToken: result.pickupToken,
+        analyticsSessionId: body.analyticsSessionId,
+        baseUrl: request.nextUrl.origin
+      });
+      return NextResponse.json({
+        orderId: result.order.id,
+        totalCents: result.order.total_cents,
+        status: result.order.status,
+        checkoutUrl: session.url,
+        orderUrl: `/order/${result.pickupToken}`
+      });
+    }
     return NextResponse.json({
       orderId: result.order.id,
       pickupToken: result.pickupToken,
