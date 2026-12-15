@@ -255,7 +255,6 @@ function NoirContact({ club, data, bare = false }: { club: Club; data: SiteData;
               <strong>{club.phone}</strong><br />
               <a href={`mailto:${club.contact_email}`}>{club.contact_email}</a>
             </p>
-            <p className="noir-contact-note">Timezone: {club.timezone}. All booking times are shown in club time.</p>
           </div>
         </Reveal>
         <Reveal delay={140}>
