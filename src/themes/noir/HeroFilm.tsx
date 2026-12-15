@@ -93,8 +93,29 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
         if (video.getAttribute("src") !== wanted) video.src = wanted;
         if (!scrub) {
           video.loop = true;
-          const attempt = video.play();
-          if (attempt) attempt.catch(() => { video.style.opacity = "0"; });
+          video.muted = true;
+          const tryPlay = () => {
+            const attempt = video.play();
+            if (attempt) attempt.then(() => { video.style.opacity = ""; }).catch(() => { video.style.opacity = "0"; });
+          };
+          tryPlay();
+          // Autoplay-blocked browsers (e.g. Brave) reject the first play() but
+          // must allow playback after any user gesture — retry on first touch
+          // or scroll, which on a phone is effectively immediate.
+          const retry = () => {
+            if (!video.paused) { window.removeEventListener("pointerdown", retry); window.removeEventListener("touchstart", retry); window.removeEventListener("scroll", retry); return; }
+            video.muted = true;
+            video.style.opacity = "";
+            const attempt = video.play();
+            if (attempt) attempt.then(() => {
+              window.removeEventListener("pointerdown", retry);
+              window.removeEventListener("touchstart", retry);
+              window.removeEventListener("scroll", retry);
+            }).catch(() => {});
+          };
+          window.addEventListener("pointerdown", retry, { passive: true });
+          window.addEventListener("touchstart", retry, { passive: true });
+          window.addEventListener("scroll", retry, { passive: true });
         }
         schedule();
       });

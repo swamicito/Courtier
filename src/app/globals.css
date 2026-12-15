@@ -787,6 +787,7 @@ tbody tr:hover { background: #faf8f0; }
   .noir-gallery { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 130px; }
   .noir-tile-0, .noir-tile-1, .noir-tile-2, .noir-tile-3, .noir-tile-4, .noir-tile-5 { grid-column: span 2; grid-row: span 2; }
   .noir-links a:not(.noir-cta) { display: none; }
+  .noir-links .noir-cta { display: none; }
   .noir-scroll-cue { display: none; }
 }
 
