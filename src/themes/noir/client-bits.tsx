@@ -34,31 +34,61 @@ export function HeroBackdrop({ video, poster }: { video: string | null; poster: 
 
 export function NoirNav({ club, base, shopEnabled, logo, mobileLogo }: { club: Club; base: string; shopEnabled: boolean; logo: string | null; mobileLogo?: string | null }) {
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+  useEffect(() => {
+    document.body.style.overflow = menuOpen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [menuOpen]);
   return (
-    <nav className={`noir-nav ${scrolled ? "scrolled" : ""}`}>
-      <Link className="noir-brand" href={base}>
-        {logo ? (
-          <picture>
-            {mobileLogo ? <source media="(max-width: 900px)" srcSet={mobileLogo} /> : null}
-            <img src={logo} alt={club.name} />
-          </picture>
-        ) : <span>{club.name}</span>}
-      </Link>
-      <div className="noir-links">
-        <Link href={`${base}/programs/adult`}>Adult</Link>
-        <Link href={`${base}/programs/junior`}>Junior</Link>
-        <Link href={`${base}/updates`}>Updates</Link>
-        <Link href={`${base}/contact`}>Contact</Link>
-        {shopEnabled ? <Link href={`${base}/shop`}>Shop</Link> : null}
-        <Link className="noir-cta" href={`${base}/court-rentals`}>Book a court</Link>
-      </div>
-    </nav>
+    <>
+      <nav className={`noir-nav ${scrolled ? "scrolled" : ""}`}>
+        <Link className="noir-brand" href={base}>
+          {logo ? (
+            <picture>
+              {mobileLogo ? <source media="(max-width: 900px)" srcSet={mobileLogo} /> : null}
+              <img src={logo} alt={club.name} />
+            </picture>
+          ) : <span>{club.name}</span>}
+        </Link>
+        <div className="noir-links">
+          <Link href={`${base}/programs/adult`}>Adult</Link>
+          <Link href={`${base}/programs/junior`}>Junior</Link>
+          <Link href={`${base}/updates`}>Updates</Link>
+          <Link href={`${base}/contact`}>Contact</Link>
+          {shopEnabled ? <Link href={`${base}/shop`}>Shop</Link> : null}
+          <Link className="noir-cta" href={`${base}/court-rentals`}>Book a court</Link>
+          <button
+            type="button"
+            className="noir-menu-btn"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <span /><span /><span />
+          </button>
+        </div>
+      </nav>
+      {menuOpen ? (
+        <div className="noir-mobile-menu" role="dialog" aria-modal="true">
+          <button type="button" className="noir-mobile-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>&times;</button>
+          <div className="noir-mobile-links">
+            <Link href={base} onClick={() => setMenuOpen(false)}>Home</Link>
+            <Link href={`${base}/court-rentals`} onClick={() => setMenuOpen(false)}>Book a court</Link>
+            <Link href={`${base}/programs/adult`} onClick={() => setMenuOpen(false)}>Adult programs</Link>
+            <Link href={`${base}/programs/junior`} onClick={() => setMenuOpen(false)}>Junior programs</Link>
+            <Link href={`${base}/updates`} onClick={() => setMenuOpen(false)}>Updates</Link>
+            {shopEnabled ? <Link href={`${base}/shop`} onClick={() => setMenuOpen(false)}>Shop</Link> : null}
+            <Link href={`${base}/contact`} onClick={() => setMenuOpen(false)}>Contact</Link>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
