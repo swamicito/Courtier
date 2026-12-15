@@ -6,6 +6,14 @@ export function minutesToTime(minutes: number) {
   return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
 }
 
+export function minutesToTime12(minutes: number) {
+  const hours24 = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  const meridiem = hours24 >= 12 ? "PM" : "AM";
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  return `${hours12}:${String(mins).padStart(2, "0")} ${meridiem}`;
+}
+
 export function timeToMinutes(value: string) {
   const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new Error("Expected HH:MM time");
@@ -28,6 +36,7 @@ export function utcToClub(date: Date | string, timezone: string) {
     weekday: dt.weekday,
     minutes: dt.hour * 60 + dt.minute,
     time: dt.toFormat("HH:mm"),
+    time12: dt.toFormat("h:mm a"),
     display: dt.toFormat("ccc, LLL d yyyy h:mm a"),
     dateDisplay: dt.toFormat("ccc, LLL d yyyy")
   };

@@ -3,7 +3,7 @@ import { getClubById } from "@/lib/db/tenancy";
 import { getBookingPolicy, getCourts, getRateBands } from "@/lib/services/schedule";
 import { listHoursOverrides, listOperatingHours, listStaffMembers } from "@/lib/services/operations";
 import { getPaymentSettings } from "@/lib/services/payments";
-import { minutesToTime } from "@/lib/time";
+import { minutesToTime, minutesToTime12 } from "@/lib/time";
 import { saveMembershipAction } from "@/server/actions/memberships";
 import { saveBookingPolicyAction, saveCourtAction, saveHoursOverrideAction, saveOperatingHoursAction, saveRateBandAction, saveStaffMemberAction } from "@/server/actions/operations";
 import { savePaymentSettingsAction } from "@/server/actions/payments";
@@ -70,7 +70,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ clubI
         </div>
 
         <div className="card stack"><h2>Time-of-day rates</h2>
-          <div className="table-wrap"><table><thead><tr><th>Name</th><th>Window</th><th>Rate</th><th>Edit</th></tr></thead><tbody>{rates.map((rate) => <tr key={rate.id}><td>{rate.name}</td><td>{rate.days_of_week.join(",")} · {minutesToTime(rate.start_minutes)}-{minutesToTime(rate.end_minutes)}</td><td>{formatMoney(rate.hourly_rate_cents)}/hr</td><td>
+          <div className="table-wrap"><table><thead><tr><th>Name</th><th>Window</th><th>Rate</th><th>Edit</th></tr></thead><tbody>{rates.map((rate) => <tr key={rate.id}><td>{rate.name}</td><td>{rate.days_of_week.join(",")} · {minutesToTime12(rate.start_minutes)}-{minutesToTime12(rate.end_minutes)}</td><td>{formatMoney(rate.hourly_rate_cents)}/hr</td><td>
             <details><summary className="button small secondary">Edit</summary>
               <StatefulForm action={saveRateBandAction} className="form-grid" submitLabel="Save rate" resetKey={rate.id}>
                 <input type="hidden" name="clubId" value={clubId} /><input type="hidden" name="id" value={rate.id} />
@@ -128,7 +128,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ clubI
             <div className="field"><label>Close</label><input type="time" name="closeTime" /></div>
             <label className="checkbox-row"><input type="checkbox" name="closed" /> Closed all day</label>
           </StatefulForm>
-          <div className="small muted">{overrides.map((o) => <div key={o.id}>{String(o.override_date).slice(0,10)} · {o.closed ? "closed" : `${minutesToTime(o.open_minutes)}-${minutesToTime(o.close_minutes)}`} · {o.reason}</div>)}</div>
+          <div className="small muted">{overrides.map((o) => <div key={o.id}>{String(o.override_date).slice(0,10)} · {o.closed ? "closed" : `${minutesToTime12(o.open_minutes)}-${minutesToTime12(o.close_minutes)}`} · {o.reason}</div>)}</div>
         </div>
 
         <div className="card stack"><h2>Visible staff contacts</h2>

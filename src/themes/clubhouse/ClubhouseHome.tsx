@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { loadSiteData } from "@/lib/services/public-site";
-import { minutesToTime } from "@/lib/time";
+import { minutesToTime12 } from "@/lib/time";
 import { ClubhouseShell, type ClubhouseProps } from "./ClubhouseShell";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -36,7 +36,7 @@ export function ClubhouseHomePage({ club, content, data, preview = false }: Club
         <div className="ch-hours-grid">
           <div className="ch-hour-card ch-hour-feature">
             <span className="ch-hour-dept">Club today</span>
-            <strong>{todayHours && !todayHours.closed ? `${minutesToTime(todayHours.open_minutes)} – ${minutesToTime(todayHours.close_minutes)}` : "Closed today"}</strong>
+            <strong>{todayHours && !todayHours.closed ? `${minutesToTime12(todayHours.open_minutes)} – ${minutesToTime12(todayHours.close_minutes)}` : "Closed today"}</strong>
             <span className="ch-hour-note">{DAY_NAMES[todayIdx]}</span>
           </div>
           {[

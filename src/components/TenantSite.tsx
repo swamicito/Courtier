@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
-import { minutesToTime } from "@/lib/time";
+import { minutesToTime12 } from "@/lib/time";
 import type { Club, SiteContent } from "@/lib/types";
 import type { loadSiteData } from "@/lib/services/public-site";
 import { BallMark, CourtMark } from "@/components/BrandLogo";
@@ -132,7 +132,7 @@ function RatesSection({ club, content, data, link = true }: { club: Club; conten
         <div className="tenant-card">
           {data.rateBands.map((band) => (
             <div className="rate-line" key={band.id}>
-              <div><strong>{band.name}</strong><p className="small muted">{band.days_of_week.map((d: number) => dayNames[d]).join(" · ")} · {minutesToTime(band.start_minutes)}–{minutesToTime(band.end_minutes)}</p></div>
+              <div><strong>{band.name}</strong><p className="small muted">{band.days_of_week.map((d: number) => dayNames[d]).join(" · ")} · {minutesToTime12(band.start_minutes)}–{minutesToTime12(band.end_minutes)}</p></div>
               <strong>{formatMoney(band.hourly_rate_cents)}/hr</strong>
             </div>
           ))}
@@ -140,7 +140,7 @@ function RatesSection({ club, content, data, link = true }: { club: Club; conten
         <div className="tenant-card dark">
           <h3>Club hours</h3>
           <div className="stack" style={{ marginTop: 16, gap: 10 }}>
-            {data.hours.map((row) => <div className="spread" key={row.id}><span style={{ opacity: 0.85 }}>{dayNamesFull[row.weekday]}</span><strong>{row.closed ? "Closed" : `${minutesToTime(row.open_minutes)}–${minutesToTime(row.close_minutes)}`}</strong></div>)}
+            {data.hours.map((row) => <div className="spread" key={row.id}><span style={{ opacity: 0.85 }}>{dayNamesFull[row.weekday]}</span><strong>{row.closed ? "Closed" : `${minutesToTime12(row.open_minutes)}–${minutesToTime12(row.close_minutes)}`}</strong></div>)}
           </div>
         </div>
       </div>

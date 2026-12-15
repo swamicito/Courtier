@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 import { getPool, many, one, type DbClient } from "@/lib/db";
-import { localDateMinutesToUtc, minutesToTime, utcToClub } from "@/lib/time";
+import { localDateMinutesToUtc, minutesToTime12, utcToClub } from "@/lib/time";
 import type { BookingPolicy, Court, RateBand } from "@/lib/types";
 
 export type OperatingWindow = {
@@ -83,7 +83,7 @@ export function validateWithinOperatingWindow(window: OperatingWindow, startsAt:
   }
   if (startsAt < window.openAt || endsAt > window.closeAt) {
     throw new Error(
-      `Reservation must be within operating hours (${minutesToTime(window.openMinutes)}-${minutesToTime(window.closeMinutes)} club time)`
+      `Reservation must be within operating hours (${minutesToTime12(window.openMinutes)}-${minutesToTime12(window.closeMinutes)} club time)`
     );
   }
 }
@@ -264,7 +264,7 @@ export async function getAvailability(input: {
       slots.push({
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),
-        display: `${startParts.time}-${endParts.time}`,
+        display: `${startParts.time12}-${endParts.time12}`,
         priceCents: quote.totalCents
       });
     }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { loadSiteData } from "@/lib/services/public-site";
-import { minutesToTime } from "@/lib/time";
+import { minutesToTime12 } from "@/lib/time";
 import { ClubhouseShell, type ClubhouseProps } from "./ClubhouseShell";
 import { TourLeadForm } from "./TourLeadForm";
 
@@ -245,7 +245,7 @@ export function ClubhouseSchedulePage({ club, content, data, preview = false }: 
                 {orderedHours.map((h) => (
                   <tr key={h.weekday} className={h.weekday === todayIdx ? "ch-schedule-today" : ""}>
                     <th>{DAY_NAMES[h.weekday]}{h.weekday === todayIdx ? <span className="ch-today-pill">today</span> : null}</th>
-                    <td>{h.closed ? "Closed" : `${minutesToTime(h.open_minutes)} – ${minutesToTime(h.close_minutes)}`}</td>
+                    <td>{h.closed ? "Closed" : `${minutesToTime12(h.open_minutes)} – ${minutesToTime12(h.close_minutes)}`}</td>
                   </tr>
                 ))}
               </tbody>

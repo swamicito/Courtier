@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
-import { minutesToTime } from "@/lib/time";
+import { minutesToTime12 } from "@/lib/time";
+import { ContactForm } from "@/components/ContactForm";
 import type { Club, SiteContent } from "@/lib/types";
 import type { loadSiteData } from "@/lib/services/public-site";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
@@ -75,7 +76,7 @@ function NoirRates({ content, data, link = true, base }: Props & { link?: boolea
                 <span className="noir-rate-index">{String(index + 1).padStart(2, "0")}</span>
                 <div>
                   <strong>{band.name}</strong>
-                  <p>{band.days_of_week.map((d: number) => dayNames[d]).join(" · ")} · {minutesToTime(band.start_minutes)}–{minutesToTime(band.end_minutes)}</p>
+                  <p>{band.days_of_week.map((d: number) => dayNames[d]).join(" · ")} · {minutesToTime12(band.start_minutes)}–{minutesToTime12(band.end_minutes)}</p>
                 </div>
                 <span className="noir-rate-price">{formatMoney(band.hourly_rate_cents)}<small>/hr</small></span>
               </div>
@@ -89,7 +90,7 @@ function NoirRates({ content, data, link = true, base }: Props & { link?: boolea
               {data.hours.map((row) => (
                 <div className="noir-hours-row" key={row.id}>
                   <span>{dayNamesFull[row.weekday]}</span>
-                  <strong>{row.closed ? "Closed" : `${minutesToTime(row.open_minutes)}–${minutesToTime(row.close_minutes)}`}</strong>
+                  <strong>{row.closed ? "Closed" : `${minutesToTime12(row.open_minutes)}–${minutesToTime12(row.close_minutes)}`}</strong>
                 </div>
               ))}
             </div>
@@ -231,15 +232,17 @@ function NoirUpdates({ data, home = false }: { data: SiteData; home?: boolean })
   );
 }
 
-function NoirContact({ club, data }: { club: Club; data: SiteData }) {
+function NoirContact({ club, data, bare = false }: { club: Club; data: SiteData; bare?: boolean }) {
   return (
     <section className="noir-section noir-contact-section">
-      <Reveal>
-        <div className="noir-section-head">
-          <span className="noir-eyebrow">Contact</span>
-          <h2>Visit <em>the club.</em></h2>
-        </div>
-      </Reveal>
+      {bare ? null : (
+        <Reveal>
+          <div className="noir-section-head">
+            <span className="noir-eyebrow">Contact</span>
+            <h2>Visit <em>the club.</em></h2>
+          </div>
+        </Reveal>
+      )}
       <div className="noir-contact-grid">
         <Reveal delay={60}>
           <div className="noir-contact-card">
@@ -269,6 +272,15 @@ function NoirContact({ club, data }: { club: Club; data: SiteData }) {
           </div>
         </Reveal>
       </div>
+      <Reveal delay={200}>
+        <div className="noir-contact-form-wrap">
+          <div className="noir-contact-form-intro">
+            <h3>Write <em>to the club.</em></h3>
+            <p>Questions about a booking, programs, stringing, or anything at all — this lands on the front desk dashboard directly, and the club replies within one business day.</p>
+          </div>
+          <ContactForm slug={club.slug} className="noir-contact-form" />
+        </div>
+      </Reveal>
     </section>
   );
 }
@@ -389,7 +401,7 @@ export function NoirContactPage({ club, content, data, preview = false }: Props)
   return (
     <NoirShell club={club} content={content} preview={preview}>
       <div className="noir-subhead"><span className="noir-eyebrow">Contact</span><h1>We&rsquo;re <em>expecting you.</em></h1></div>
-      <NoirContact club={club} data={data} />
+      <NoirContact club={club} data={data} bare />
     </NoirShell>
   );
 }
