@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-type Props = { src: string; poster: string; mobileSrc?: string | null; mobilePoster?: string | null; children: ReactNode };
+type Props = { src: string; poster: string; mobileSrc?: string | null; mobilePoster?: string | null; mode?: "scrub" | "playback"; children: ReactNode };
 
-export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Props) {
+export function HeroFilm({ src, poster, mobileSrc, mobilePoster, mode = "scrub", children }: Props) {
   const intro = useRef<HTMLElement>(null);
   const film = useRef<HTMLVideoElement>(null);
   const dim = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
       // keyframes so seeks are cheap. Weak hardware self-degrades to playback
       // below. Bonus: scrubbing never needs autoplay permission, so
       // autoplay-blocking browsers (Brave) get the full effect untouched.
-      let scrub = true;
+      let scrub = mode !== "playback";
       let frame = 0;
       let visible = false;
       let progress = -1;
@@ -183,7 +183,7 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, children }: Pro
       narrow.removeEventListener("change", configure);
       disconnect?.();
     };
-  }, [src, mobileSrc]);
+  }, [src, mobileSrc, mode]);
 
   return (
     <section className="noir-intro" ref={intro}>

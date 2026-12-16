@@ -60,7 +60,8 @@ export const siteContentSchema = z.object({
     imageAssetId: z.string().uuid().nullable().default(null),
     videoAssetId: z.string().uuid().nullable().default(null),
     mobileVideoAssetId: z.string().uuid().nullable().default(null),
-    ctaLabel: z.string().max(50).default("Book a court")
+    ctaLabel: z.string().max(50).default("Book a court"),
+    motion: z.enum(["scrub", "playback"]).default("scrub")
   }),
   sections: z.array(siteSectionSchema).min(1).default([
     { id: "hero", visible: true },
