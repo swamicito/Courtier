@@ -11,6 +11,12 @@ export default async function VarsityPage({ params }: { params: Promise<{ slug: 
   const club = await getClubBySlug(slug);
   if (!club) notFound();
   const published = await getPublishedSiteContent(club.id);
-  if (!published || published.content.theme !== "varsity") notFound();
-  return renderVarsityPath({ club, content: published.content, data: await loadSiteData(club, false), preview: false, segments: ["adults"] });
+  if (!published) notFound();
+  const data = await loadSiteData(club, false);
+  if (published.content.theme === "heritage") {
+    const { renderHeritagePath } = await import("@/themes/heritage/render");
+    return renderHeritagePath({ club, content: published.content, data, preview: false, segments: ["adults"] });
+  }
+  if (published.content.theme !== "varsity") notFound();
+  return renderVarsityPath({ club, content: published.content, data, preview: false, segments: ["adults"] });
 }

@@ -15,6 +15,10 @@ export default async function PreviewSubroute({ params, searchParams }: { params
   const draft = await getDraftSiteContent(clubId);
   if (!club || !draft) notFound();
   const data = await loadSiteData(club, true, draft.content);
+    if (draft.content.theme === "heritage") {
+    const { renderHeritagePath } = await import("@/themes/heritage/render");
+    return renderHeritagePath({ club, content: draft.content, data, preview: true, segments: path });
+  }
   if (draft.content.theme === "varsity") {
     const { renderVarsityPath } = await import("@/themes/varsity/render");
     return renderVarsityPath({ club, content: draft.content, data, preview: true, segments: path, searchParams: await searchParams });

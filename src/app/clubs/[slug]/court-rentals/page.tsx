@@ -16,6 +16,10 @@ export default async function CourtRentals({ params }: { params: Promise<{ slug:
   const published = await getPublishedSiteContent(club.id);
   if (!published) notFound();
   const data = await loadSiteData(club, false);
+    if (published.content.theme === "heritage") {
+    const { renderHeritagePath } = await import("@/themes/heritage/render");
+    return renderHeritagePath({ club, content: published.content, data, preview: false, segments: ["court-rentals"] });
+  }
   if (published.content.theme === "varsity") {
     const { renderVarsityBooking } = await import("@/themes/varsity/render");
     return renderVarsityBooking({ club, content: published.content, data, preview: false });
