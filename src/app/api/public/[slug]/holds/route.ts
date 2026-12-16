@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getClubBySlug } from "@/lib/db/tenancy";
 import { getPublishedSiteContent } from "@/lib/services/content";
+import { publicOrMemberAccess } from "@/lib/services/access";
 import { createBookingHold } from "@/lib/services/bookings";
 import { getPaymentSettings } from "@/lib/services/payments";
 import { recordRequestAnalyticsEvent } from "@/lib/services/analytics";
@@ -26,8 +27,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
     const { slug } = await context.params;
     const club = await getClubBySlug(slug);
     if (!club) return NextResponse.json({ error: "Club not found" }, { status: 404 });
-    const published = await getPublishedSiteContent(club.id);
-    if (!published) return NextResponse.json({ error: "Club site is not published" }, { status: 404 });
+    const allowed = await publicOrMemberAccess(club.id);
+    if (!allowed) return NextResponse.json({ error: "Club site is not published" }, { status: 404 });
     const body = bodySchema.parse(await request.json());
     const result = await createBookingHold({
       clubId: club.id,

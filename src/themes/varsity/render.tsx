@@ -144,8 +144,8 @@ export async function renderVarsityPath({
       }))} />
     );
   }
-  if (PROGRAM_PAGES.includes(page as Program)) {
-    applications[page as Program] = <ContactForm slug={club.slug} />;
+  for (const program of PROGRAM_PAGES) {
+    applications[program] = <ContactForm slug={club.slug} />;
   }
 
   return (

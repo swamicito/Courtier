@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getClubBySlug } from "@/lib/db/tenancy";
 import { getPublishedSiteContent } from "@/lib/services/content";
+import { publicOrMemberAccess } from "@/lib/services/access";
 import { recordRequestAnalyticsEvent } from "@/lib/services/analytics";
 import { createProductOrder, getOrderDetail } from "@/lib/services/shop";
 import { createShopCheckoutSession, getPaymentSettings } from "@/lib/services/payments";
@@ -21,7 +22,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
     const club = await getClubBySlug(slug);
     if (!club) return NextResponse.json({ error: "Club not found" }, { status: 404 });
     const published = await getPublishedSiteContent(club.id);
-    if (!published || !published.content.features.shopEnabled) {
+    const allowed = await publicOrMemberAccess(club.id);
+    if (!allowed || (published && !published.content.features.shopEnabled)) {
       return NextResponse.json({ error: "Shop is not available" }, { status: 404 });
     }
     const body = bodySchema.parse(await request.json());
