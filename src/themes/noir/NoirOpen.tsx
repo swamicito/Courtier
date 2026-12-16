@@ -31,7 +31,12 @@ export function NoirShell({ club, content, children, preview = false }: { club: 
     "--tenant-primary": "#17543A",
     "--tenant-accent": content.brand.accent,
     "--tenant-bg": content.brand.background,
-    "--tenant-text": content.brand.text
+    "--tenant-text": content.brand.text,
+    "--noir-accent": content.brand.accent,
+    ...(content.brand.darkSurface ? {
+      "--noir-bg": content.brand.darkSurface,
+      "--noir-bg-soft": `color-mix(in srgb, ${content.brand.darkSurface} 88%, white 12%)`
+    } : {})
   } as React.CSSProperties;
   return (
     <div className="noir" style={tenantVars}>

@@ -47,6 +47,7 @@ export const siteContentSchema = z.object({
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#D8E94E"),
     background: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#F8F6EF"),
     text: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#17211B"),
+    darkSurface: z.string().nullable().default(null),
     logoAssetId: z.string().uuid().nullable().default(null),
     footerLogoAssetId: z.string().uuid().nullable().default(null),
     mobileLogoAssetId: z.string().uuid().nullable().default(null),
