@@ -1,0 +1,28 @@
+/** Import GSTC vector brand assets for the varsity theme. Idempotent. */
+import pg from "pg";
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { closePoolForTests } from "../src/lib/db";
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL || "postgres://postgres:password@localhost:55432/tennis_club_saas" });
+const CLUB_ID = "554949f3-69d6-4cae-a507-271ffbec8be3";
+const FILES = ["GSTC-Horizontal-Night.svg", "GSTC-Monogram-Night.svg", "GSTC-Edison-Seal-Split.svg", "GSTC-Favicon.svg"];
+async function main() {
+  await client.connect();
+  for (const filename of FILES) {
+    const existing = await client.query("SELECT id FROM assets WHERE club_id=$1 AND filename=$2", [CLUB_ID, filename]);
+    if (existing.rows[0]) continue;
+    const id = crypto.randomUUID();
+    const key = `${CLUB_ID}/${id}-${filename}`;
+    fs.mkdirSync(`.data/objects/${CLUB_ID}`, { recursive: true });
+    fs.copyFileSync(`/tmp/gs-theme/public/varsity/${filename}`, `.data/objects/${key}`);
+    const size = fs.statSync(`.data/objects/${key}`).size;
+    await client.query(
+      `INSERT INTO assets(id,club_id,filename,content_type,byte_size,storage_key,purpose,visibility,kind,created_at)
+       VALUES ($1,$2,$3,'image/svg+xml',$4,$5,'site','public','image',now())`,
+      [id, CLUB_ID, filename, size, key]
+    );
+    console.log("imported", filename);
+  }
+  await client.end();
+}
+main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => closePoolForTests());

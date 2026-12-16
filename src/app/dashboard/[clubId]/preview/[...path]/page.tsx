@@ -14,7 +14,11 @@ export default async function PreviewSubroute({ params, searchParams }: { params
   const club = await getClubById(clubId);
   const draft = await getDraftSiteContent(clubId);
   if (!club || !draft) notFound();
-  if (draft.content.theme !== "clubhouse") notFound();
   const data = await loadSiteData(club, true, draft.content);
+  if (draft.content.theme === "varsity") {
+    const { renderVarsityPath } = await import("@/themes/varsity/render");
+    return renderVarsityPath({ club, content: draft.content, data, preview: true, segments: path, searchParams: await searchParams });
+  }
+  if (draft.content.theme !== "clubhouse") notFound();
   return renderClubhousePath({ club, content: draft.content, data, preview: true, segments: path, searchParams: await searchParams });
 }
