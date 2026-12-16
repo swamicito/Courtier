@@ -13,5 +13,9 @@ export default async function ClubHome({ params }: { params: Promise<{ slug: str
   const published = await getPublishedSiteContent(club.id);
   if (!published) notFound();
   const data = await loadSiteData(club, false, published.content);
+  if (published.content.theme === "clubhouse") {
+    const { renderClubhousePath } = await import("@/themes/clubhouse/render");
+    return renderClubhousePath({ club, content: published.content, data, preview: false, segments: [] });
+  }
   return <HomePage club={club} content={published.content} data={data} />;
 }

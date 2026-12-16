@@ -16,6 +16,10 @@ export default async function CourtRentals({ params }: { params: Promise<{ slug:
   const published = await getPublishedSiteContent(club.id);
   if (!published) notFound();
   const data = await loadSiteData(club, false);
+  if (published.content.theme === "clubhouse") {
+    const { renderClubhouseBooking } = await import("@/themes/clubhouse/render");
+    return renderClubhouseBooking({ club, content: published.content, data, preview: false });
+  }
   return (
     <RatesPage club={club} content={published.content} data={data}>
       <BookingWidget slug={club.slug} initialDate={isoDateToday(club.timezone)} waiverText={waiverTextForClub(club)} />
