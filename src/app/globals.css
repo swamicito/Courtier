@@ -631,7 +631,10 @@ tbody tr:hover { background: #faf8f0; }
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
 .noir-film { z-index: 0; }
-.noir-film img, .noir-film video { object-fit: cover; object-position: 55% center; }
+.noir-film img, .noir-film video { object-fit: cover; object-position: var(--hero-pos, 55% center); }
+@media (max-aspect-ratio: 1/1) {
+  .noir-film img, .noir-film video { object-position: var(--hero-pos-portrait, var(--hero-pos, 55% center)); }
+}
 .noir-film video { opacity: 0; transition: opacity 250ms ease-out; }
 .noir-stage::before {
   content: ""; z-index: 1;

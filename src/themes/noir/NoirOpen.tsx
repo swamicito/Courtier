@@ -332,7 +332,7 @@ export function NoirHomePage({ club, content, data, preview = false }: Props) {
           );
           if (filmActive) {
             return [
-              <HeroFilm key="hero" src={heroVideo!} poster={heroPoster!} mobileSrc={heroMobileVideo} mobilePoster={heroMobilePoster} mode={content.hero.motion}>
+              <HeroFilm key="hero" src={heroVideo!} poster={heroPoster!} mobileSrc={heroMobileVideo} mobilePoster={heroMobilePoster} mode={content.hero.motion} position={content.hero.objectPosition} portraitPosition={content.hero.portraitObjectPosition}>
                 <div className="noir-film-hero">
                   {heroCopy}
                   <div className="noir-scroll-cue" aria-hidden><span />Scroll</div>

@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-type Props = { src: string; poster: string; mobileSrc?: string | null; mobilePoster?: string | null; mode?: "scrub" | "playback"; children: ReactNode };
+type Props = { src: string; poster: string; mobileSrc?: string | null; mobilePoster?: string | null; mode?: "scrub" | "playback"; position?: string | null; portraitPosition?: string | null; children: ReactNode };
 
-export function HeroFilm({ src, poster, mobileSrc, mobilePoster, mode = "scrub", children }: Props) {
+export function HeroFilm({ src, poster, mobileSrc, mobilePoster, mode = "scrub", position, portraitPosition, children }: Props) {
   const intro = useRef<HTMLElement>(null);
   const film = useRef<HTMLVideoElement>(null);
   const dim = useRef<HTMLDivElement>(null);
@@ -186,7 +186,7 @@ export function HeroFilm({ src, poster, mobileSrc, mobilePoster, mode = "scrub",
   }, [src, mobileSrc, mode]);
 
   return (
-    <section className="noir-intro" ref={intro}>
+    <section className="noir-intro" ref={intro} style={(position || portraitPosition) ? ({ "--hero-pos": position || undefined, "--hero-pos-portrait": portraitPosition || undefined } as React.CSSProperties) : undefined}>
       <div className="noir-stage" aria-hidden="true">
         <div className="noir-film">
           <picture>
