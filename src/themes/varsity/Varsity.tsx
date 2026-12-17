@@ -48,73 +48,72 @@ export function Icon({ id }: { id: keyof typeof paths }) {
   )
 }
 function Film({ hero, asset }: { hero: Club['hero']; asset: Props['asset'] }) {
-  const video = useRef<HTMLVideoElement>(null),
-    toggle = useRef(() => {})
-  const [playing, set] = useState(false)
-  const wide = asset(hero.desktop),
-    tall = asset(hero.mobile) || wide
+  const video = useRef<HTMLVideoElement>(null)
+  const wide = asset(hero.desktop)
+  const tall = asset(hero.mobile) || wide
+
   useEffect(() => {
     const v = video.current!
-    if (!window.matchMedia) return
-    const portrait = matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)'),
-      quiet = matchMedia('(prefers-reduced-motion:reduce)')
+    if (!v || !window.matchMedia) return
+    const portrait = matchMedia('(max-width: 760px), (max-aspect-ratio: 1/1)')
+    const quiet = matchMedia('(prefers-reduced-motion:reduce)')
     const saving = () =>
       !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    let wanted = !quiet.matches && !saving(),
-      visible = true,
-      alive = true
-    function sync() {
-      if (!visible || !wanted || document.hidden) {
-        v.pause()
-        return
-      }
+    let alive = true
+
+    function start() {
+      if (!alive || quiet.matches || saving()) return
       const file = portrait.matches ? tall : wide
       if (!file) return
-      if (!v.hasAttribute('src')) v.src = file
+      if (v.getAttribute('src') !== file) v.src = file
       v.muted = true
-      v.play()?.catch((e) => {
-        if (alive && e.name !== 'AbortError') {
-          set(false)
-          wanted = false
-        }
-      })
+      v.loop = true
+      v.preload = 'auto'
+      const attempt = v.play()
+      if (attempt) {
+        attempt.catch(() => {
+          window.addEventListener('pointerdown', start, { once: true, passive: true })
+          window.addEventListener('touchstart', start, { once: true, passive: true })
+        })
+      }
     }
+
+    function ready() {
+      v.classList.add('ready')
+    }
+
     function reset() {
       v.pause()
       v.classList.remove('ready')
       v.removeAttribute('src')
       v.load()
-      sync()
+      start()
     }
-    function pref() {
-      wanted = !quiet.matches && !saving()
-      reset()
+
+    function resume() {
+      if (!document.hidden && v.paused) start()
     }
-    toggle.current = () => {
-      wanted = v.paused
-      sync()
-    }
-    const io =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver(([e]) => {
-            visible = e.isIntersecting
-            sync()
-          })
-    io?.observe(v)
-    if (!io) sync()
-    document.addEventListener('visibilitychange', sync)
-    quiet.addEventListener('change', pref)
+
+    v.addEventListener('loadeddata', ready)
+    v.addEventListener('playing', ready)
+    document.addEventListener('visibilitychange', resume)
+    quiet.addEventListener('change', reset)
     portrait.addEventListener('change', reset)
+    start()
+
     return () => {
       alive = false
-      io?.disconnect()
-      quiet.removeEventListener('change', pref)
+      v.removeEventListener('loadeddata', ready)
+      v.removeEventListener('playing', ready)
+      quiet.removeEventListener('change', reset)
       portrait.removeEventListener('change', reset)
-      document.removeEventListener('visibilitychange', sync)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('pointerdown', start)
+      window.removeEventListener('touchstart', start)
       v.pause()
     }
   }, [wide, tall])
+
   return (
     <>
       <picture>
@@ -127,30 +126,14 @@ function Film({ hero, asset }: { hero: Club['hero']; asset: Props['asset'] }) {
       <video
         ref={video}
         aria-hidden="true"
-        preload="none"
+        preload="auto"
+        autoPlay
         muted
         loop
         playsInline
         disablePictureInPicture
-        onPlaying={(e) => {
-          set(true)
-          e.currentTarget.classList.add('ready')
-        }}
-        onPause={() => set(false)}
-        onError={(e) => {
-          set(false)
-          e.currentTarget.classList.remove('ready')
-        }}
+        onError={(e) => e.currentTarget.classList.remove('ready')}
       />
-      {wide && (
-        <button
-          className="gs-pause"
-          onClick={() => toggle.current()}
-          aria-label={(playing ? 'Pause' : 'Play') + ' background video'}
-        >
-          <Icon id={playing ? 'pause' : 'play'} />
-        </button>
-      )}
     </>
   )
 }

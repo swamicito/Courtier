@@ -1,135 +1,77 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Content } from './content'
+
 export function Flight({ hero, asset }: { hero: Content['hero']; asset: (key: string) => string }) {
-  const movie = useRef<HTMLVideoElement>(null),
-    control = useRef(() => {}),
-    [playing, setPlaying] = useState(false)
-  const wide = asset(hero.film),
-    narrow = asset(hero.mobile)
+  const movie = useRef<HTMLVideoElement>(null)
+  const wide = asset(hero.film)
+  const narrow = asset(hero.mobile)
+
   useEffect(() => {
-    if (!window.matchMedia) return
-    const v = movie.current!,
-      stage = v.closest<HTMLElement>('.wf-intro')!,
-      top = v.parentElement!
-    const portrait = matchMedia('(max-width: 730px), (max-aspect-ratio: 1/1)'),
-      reduce = matchMedia('(prefers-reduced-motion: reduce)')
-    const save = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-      ?.saveData
-    let frame = 0,
-      target = 0,
-      held = false,
-      alive = true,
-      visible = true,
-      lastY = window.scrollY
-    function seek() {
-      if (!visible || held || !v.paused || !v.duration || v.seeking || !v.hasAttribute('src'))
-        return
-      const seconds = target * (v.duration - 0.045)
-      if (Math.abs(v.currentTime - seconds) > 0.023) v.currentTime = seconds
+    const video = movie.current!
+    if (!video || !window.matchMedia) return
+    const portrait = matchMedia('(max-width: 730px), (max-aspect-ratio: 1/1)')
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+    const saveData = () => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData)
+    let alive = true
+
+    function selectedSource() {
+      return portrait.matches ? narrow || wide : wide || narrow
     }
-    function draw() {
-      frame = 0
-      if (!visible) return
-      const box = stage.getBoundingClientRect()
-      const travel = Math.max(1, box.height - top.offsetHeight)
-      target = Math.min(1, Math.max(0, -box.top / travel))
-      const moved = Math.abs(window.scrollY - lastY) > 2
-      if (moved) lastY = window.scrollY
-      if (reduce.matches || portrait.matches || save) return
-      if (moved && (!v.paused || held)) {
-        v.pause()
-        held = false
-      }
-      if (held || !v.paused) return
-      top.style.setProperty('--drift', String(1 + target * 0.045))
-      top.style.setProperty('--veil', String(Math.max(0, target - 0.76) * 1.75))
-      if (target > 0 && !v.hasAttribute('src') && wide) v.src = wide
-      seek()
-    }
-    function queue() {
-      if (!frame) frame = requestAnimationFrame(draw)
-    }
-    function reset() {
-      held = false
-      v.pause()
-      v.classList.remove('wf-ready')
-      v.removeAttribute('src')
-      v.load()
-      top.style.removeProperty('--drift')
-      top.style.removeProperty('--veil')
-      if (!reduce.matches && !portrait.matches && !save && wide) {
-        v.src = wide
-        v.preload = 'auto'
-      }
-      queue()
-    }
-    function pause() {
-      if (!v.paused) {
-        v.pause()
-        held = true
-      }
-    }
-    function hide() {
-      if (document.hidden) pause()
-    }
-    function ready() {
-      v.classList.add('wf-ready')
-      seek()
-    }
-    function end() {
-      held = true
-      setPlaying(false)
-    }
-    control.current = () => {
-      if (!v.paused) {
-        pause()
-        return
-      }
-      const src = portrait.matches ? narrow || wide : wide || narrow
+
+    function start() {
+      if (!alive || reduce.matches || saveData()) return
+      const src = selectedSource()
       if (!src) return
-      held = true
-      top.style.setProperty('--veil', '0')
-      if (!v.hasAttribute('src')) v.src = src
-      if (v.ended || v.currentTime > v.duration - 0.2) v.currentTime = 0
-      v.muted = true
-      v.play().catch(() => {
-        if (alive) setPlaying(false)
-      })
+      if (video.getAttribute('src') !== src) video.src = src
+      video.muted = true
+      video.loop = true
+      video.preload = 'auto'
+      const attempt = video.play()
+      if (attempt) {
+        attempt.catch(() => {
+          window.addEventListener('pointerdown', start, { once: true, passive: true })
+          window.addEventListener('touchstart', start, { once: true, passive: true })
+        })
+      }
     }
-    const observer =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver(([e]) => {
-            visible = e.isIntersecting
-            if (!visible) pause()
-            else queue()
-          })
-    observer?.observe(stage)
-    v.addEventListener('loadeddata', ready)
-    v.addEventListener('seeked', seek)
-    v.addEventListener('ended', end)
-    reduce.addEventListener('change', reset)
+
+    function ready() {
+      video.classList.add('wf-ready')
+    }
+
+    function reset() {
+      video.pause()
+      video.classList.remove('wf-ready')
+      video.removeAttribute('src')
+      video.load()
+      start()
+    }
+
+    function resume() {
+      if (!document.hidden && video.paused) start()
+    }
+
+    video.addEventListener('loadeddata', ready)
+    video.addEventListener('playing', ready)
+    document.addEventListener('visibilitychange', resume)
     portrait.addEventListener('change', reset)
-    window.addEventListener('scroll', queue, { passive: true })
-    window.addEventListener('resize', queue)
-    document.addEventListener('visibilitychange', hide)
-    reset()
+    reduce.addEventListener('change', reset)
+    start()
+
     return () => {
       alive = false
-      observer?.disconnect()
-      window.removeEventListener('scroll', queue)
-      window.removeEventListener('resize', queue)
-      cancelAnimationFrame(frame)
-      v.removeEventListener('loadeddata', ready)
-      v.removeEventListener('seeked', seek)
-      v.removeEventListener('ended', end)
-      document.removeEventListener('visibilitychange', hide)
-      reduce.removeEventListener('change', reset)
+      video.removeEventListener('loadeddata', ready)
+      video.removeEventListener('playing', ready)
+      document.removeEventListener('visibilitychange', resume)
       portrait.removeEventListener('change', reset)
-      v.pause()
+      reduce.removeEventListener('change', reset)
+      window.removeEventListener('pointerdown', start)
+      window.removeEventListener('touchstart', start)
+      video.pause()
     }
   }, [wide, narrow])
+
   return (
     <>
       <picture>
@@ -138,32 +80,15 @@ export function Flight({ hero, asset }: { hero: Content['hero']; asset: (key: st
       </picture>
       <video
         ref={movie}
+        autoPlay
         muted
+        loop
         playsInline
         disablePictureInPicture
         aria-hidden="true"
-        preload="none"
-        onPlaying={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onError={(e) => {
-          e.currentTarget.classList.remove('wf-ready')
-          setPlaying(false)
-        }}
+        preload="auto"
+        onError={(e) => e.currentTarget.classList.remove('wf-ready')}
       />
-      {(wide || narrow) && (
-        <button
-          className="wf-play"
-          aria-label={playing ? 'Pause film' : 'Play film'}
-          onClick={() => control.current()}
-        >
-          <span>
-            <svg viewBox="0 0 24 24" fill="currentColor" width="18" aria-hidden="true">
-              <path d={playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z'} />
-            </svg>
-          </span>
-          {playing ? 'Pause film' : 'Play film'}
-        </button>
-      )}
     </>
   )
 }
