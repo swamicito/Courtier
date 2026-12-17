@@ -35,7 +35,8 @@ export default async function ClubDashboardLayout({ children, params }: { childr
         <div className="role-row"><span className="pill yellow">{membership.role.replace("_", " ")}</span></div>
         <SidebarNav items={items} />
         <div className="sidebar-foot">
-          <Link href={`/clubs/${club.slug}`} target="_blank">View public site ↗</Link>
+          <Link className="sidebar-external" href={`/present/${clubId}`} target="_blank">Open presentation ↗</Link>
+          <Link className="sidebar-external" href={`/clubs/${club.slug}`} target="_blank">View public site ↗</Link>
           <form action={signOut}><button className="button small" type="submit" style={{ background: "rgba(255,255,255,0.1)", boxShadow: "none", border: "1px solid rgba(255,255,255,0.16)" }}>Sign out</button></form>
         </div>
       </aside>
