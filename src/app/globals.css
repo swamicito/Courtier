@@ -546,15 +546,15 @@ tbody tr:hover { background: #faf8f0; }
 /* booking */
 .booking-shell { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; align-items: start; }
 .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; margin-top: 14px; }
-.slot-button {
-  border: 1.5px solid color-mix(in srgb, var(--tenant-primary), transparent 72%);
-  background: color-mix(in srgb, #ffffff, transparent 20%); color: var(--tenant-text);
-  border-radius: 12px; padding: 10px 8px; cursor: pointer; font-weight: 750; font-size: 13.5px;
+.tenant-section .slot-button {
+  border: 1.5px solid color-mix(in srgb, var(--tenant-primary, var(--brand)), transparent 72%);
+  background: color-mix(in srgb, #ffffff, transparent 20%); color: var(--tenant-text, var(--ink));
+  border-radius: 12px; padding: 10px 8px; min-height: 54px; cursor: pointer; font-weight: 750; font-size: 13.5px;
   transition: all 0.18s ease;
 }
-.slot-button:hover { border-color: var(--tenant-primary); transform: translateY(-1px); }
-.slot-button.selected { background: var(--tenant-primary); color: var(--tenant-bg); border-color: var(--tenant-primary); }
-.court-availability { border-top: 1px solid color-mix(in srgb, var(--tenant-primary), transparent 88%); padding: 18px 0; }
+.tenant-section .slot-button:hover { border-color: var(--tenant-primary, var(--brand)); transform: translateY(-1px); }
+.tenant-section .slot-button.selected { background: var(--tenant-primary, var(--brand)); color: var(--tenant-bg, var(--paper)); border-color: var(--tenant-primary, var(--brand)); }
+.tenant-section .court-availability { border-top: 1px solid color-mix(in srgb, var(--tenant-primary, var(--brand)), transparent 88%); padding: 18px 0; }
 .court-availability h3 { margin-bottom: 2px; }
 .price-panel { position: sticky; top: 18px; }
 .order-items { padding-left: 18px; margin: 8px 0; }
