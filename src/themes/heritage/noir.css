@@ -707,6 +707,38 @@
 .wf-book aside .wf-button:hover:not(:disabled) {
   background: #274e38;
 }
+.wf-noir .tenant-section .tenant-card {
+  --tenant-primary: #10291e;
+  --tenant-bg: var(--milk);
+  --tenant-text: #10291e;
+  background: rgba(247, 245, 235, 0.96);
+  border-color: rgba(247, 245, 235, 0.32);
+  color: var(--tenant-text);
+}
+.wf-noir .tenant-section .tenant-card h3,
+.wf-noir .tenant-section .tenant-card p {
+  color: var(--tenant-text);
+}
+.wf-noir .tenant-section .tenant-card .muted {
+  color: rgba(16, 41, 30, 0.66);
+}
+.wf-noir .tenant-section .tenant-card .slot-button {
+  background: #fff;
+  border: 1.5px solid rgba(16, 41, 30, 0.22);
+  color: var(--tenant-text);
+  border-radius: 12px;
+  padding: 10px 8px;
+  font-size: 13.5px;
+  font-weight: 750;
+}
+.wf-noir .tenant-section .tenant-card .slot-button:hover {
+  border-color: var(--tenant-text);
+}
+.wf-noir .tenant-section .tenant-card .slot-button.selected {
+  background: var(--pear);
+  border-color: var(--pear);
+  color: var(--tenant-text);
+}
 .wf-policy {
   margin-top: 45px;
 }
