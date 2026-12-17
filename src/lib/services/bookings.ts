@@ -4,6 +4,13 @@ import { isExclusionViolation, many, one, transaction } from "@/lib/db";
 import { addMinutes, formatTimeInput, localDateMinutesToUtc, utcToClub } from "@/lib/time";
 import type { CourtEvent } from "@/lib/types";
 import {
+  safelySendBookingCancelledByClubEmail,
+  safelySendBookingCreatedByClubEmail,
+  safelySendBookingRescheduledEmail,
+  safelySendGuestCancellationEmails
+} from "@/lib/services/email";
+import { encryptPickupToken } from "@/lib/secure-tokens";
+import {
   expireHolds,
   getBookingPolicy,
   getOperatingWindow,
@@ -96,8 +103,8 @@ export async function createBookingHold(input: {
         `INSERT INTO court_events(
            club_id, court_id, event_type, event_status, starts_at, ends_at,
            customer_name, customer_email, customer_phone, source,
-           quoted_total_cents, price_breakdown, currency, hold_expires_at, cancellation_token_hash
-         ) VALUES ($1,$2,'hold','active',$3,$4,$5,$6,$7,'public',$8,$9,$10,$11,$12)
+           quoted_total_cents, price_breakdown, currency, hold_expires_at, cancellation_token_hash, cancellation_token_ciphertext
+         ) VALUES ($1,$2,'hold','active',$3,$4,$5,$6,$7,'public',$8,$9,$10,$11,$12,$13)
          RETURNING *`,
         [
           input.clubId,
@@ -111,7 +118,8 @@ export async function createBookingHold(input: {
           JSON.stringify(quote.breakdown),
           policy.currency,
           expiresAt,
-          hashGuestToken(token)
+          hashGuestToken(token),
+          encryptPickupToken(token)
         ]
       );
       return result.rows[0];
@@ -157,8 +165,8 @@ export async function createStaffReservation(input: {
         `INSERT INTO court_events(
            club_id, court_id, event_type, event_status, starts_at, ends_at,
            customer_name, customer_email, customer_phone, source,
-           quoted_total_cents, price_breakdown, currency, cancellation_token_hash, notes, created_by
-         ) VALUES ($1,$2,'reservation','confirmed',$3,$4,$5,$6,$7,'staff',$8,$9,$10,$11,$12,$13)
+           quoted_total_cents, price_breakdown, currency, cancellation_token_hash, cancellation_token_ciphertext, notes, created_by
+         ) VALUES ($1,$2,'reservation','confirmed',$3,$4,$5,$6,$7,'staff',$8,$9,$10,$11,$12,$13,$14)
          RETURNING *`,
         [
           input.clubId,
@@ -172,12 +180,14 @@ export async function createStaffReservation(input: {
           JSON.stringify(quote.breakdown),
           policy.currency,
           hashGuestToken(token),
+          encryptPickupToken(token),
           input.notes || "",
           input.createdBy || null
         ]
       );
       return result.rows[0];
     });
+    await safelySendBookingCreatedByClubEmail(reservation.id);
     return { reservation, guestToken: token, quote };
   } catch (error) {
     if (isExclusionViolation(error)) throw new BookingConflictError();
@@ -358,7 +368,7 @@ export async function rescheduleCourtEvent(input: {
   }
 
   try {
-    return await transaction(async (client) => {
+    const event = await transaction(async (client) => {
       await expireHolds(input.clubId, client);
       const updated = await client.query<CourtEvent>(
         `UPDATE court_events
@@ -374,6 +384,8 @@ export async function rescheduleCourtEvent(input: {
       );
       return updated.rows[0];
     });
+    if (event.event_type === "reservation") await safelySendBookingRescheduledEmail(event.id);
+    return event;
   } catch (error) {
     if (isExclusionViolation(error)) throw new BookingConflictError();
     throw error;
@@ -386,7 +398,7 @@ export async function cancelCourtEvent(input: {
   actorUserId?: string;
   reason?: string;
 }) {
-  return transaction(async (client) => {
+  const event = await transaction(async (client) => {
     const result = await client.query<CourtEvent>(
       `UPDATE court_events
        SET event_status = 'cancelled', canceled_at = now(), canceled_by = $3, cancellation_reason = $4, updated_at = now()
@@ -402,6 +414,8 @@ export async function cancelCourtEvent(input: {
     );
     return result.rows[0];
   });
+  if (event.event_type === "reservation") await safelySendBookingCancelledByClubEmail(event.id);
+  return event;
 }
 
 export async function listDayEvents(input: { clubId: string; timezone: string; dateIso: string }) {
@@ -442,6 +456,7 @@ export async function requestGuestCancellation(token: string) {
         [reservation.id]
       );
     });
+    await safelySendGuestCancellationEmails(reservation.id, false);
     return { state: "cancelled" as const, reservation };
   }
   await transaction(async (client) => {
@@ -452,6 +467,7 @@ export async function requestGuestCancellation(token: string) {
       [reservation.id]
     );
   });
+  await safelySendGuestCancellationEmails(reservation.id, true);
   return { state: "requested" as const, reservation };
 }
 

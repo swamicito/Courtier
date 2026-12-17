@@ -4,6 +4,7 @@ import { getClubBySlug } from "@/lib/db/tenancy";
 import { convertHoldToReservation, getHoldForCheckout, guestTokenMatches } from "@/lib/services/bookings";
 import { createCourtCheckoutSession, getPaymentSettings } from "@/lib/services/payments";
 import { recordRequestAnalyticsEvent } from "@/lib/services/analytics";
+import { safelySendBookingConfirmationEmails } from "@/lib/services/email";
 
 const bodySchema = z.object({
   holdId: z.string().uuid(),
@@ -30,6 +31,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
     if (body.method === "pay_at_club") {
       if (!settings?.pay_at_club_enabled) return NextResponse.json({ error: "Pay at the club is disabled" }, { status: 400 });
       await convertHoldToReservation({ holdId: body.holdId, clubId: club.id });
+      await safelySendBookingConfirmationEmails(body.holdId);
       await recordRequestAnalyticsEvent(request, {
         clubId: club.id,
         eventType: "booking_confirmed",

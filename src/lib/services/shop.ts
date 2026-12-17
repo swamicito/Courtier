@@ -2,7 +2,7 @@ import type pg from "pg";
 import { many, one, query, transaction } from "@/lib/db";
 import { invalidateAnalyticsDashboard } from "@/lib/services/analytics";
 import { hashGuestToken, createGuestToken } from "@/lib/services/bookings";
-import { safelySendOrderConfirmationEmail, safelySendOrderReadyForPickupEmail } from "@/lib/services/email";
+import { safelySendOrderCancelledEmail, safelySendOrderPlacedEmails, safelySendOrderReadyForPickupEmail } from "@/lib/services/email";
 import { encryptPickupToken } from "@/lib/secure-tokens";
 import type { Product, ProductVariant } from "@/lib/types";
 
@@ -572,7 +572,7 @@ export async function createProductOrder(input: {
     }
     return { order, items: prepared };
   });
-  await safelySendOrderConfirmationEmail(result.order.id);
+  await safelySendOrderPlacedEmails(result.order.id);
   return { ...result, pickupToken: token };
 }
 
@@ -697,6 +697,7 @@ export async function markOrderCollected(orderId: string, clubId: string, actorU
 export async function cancelOrder(orderId: string, clubId: string, actorUserId?: string, reason?: string) {
   const order = await transitionOrder({ orderId, clubId, from: ["pending_payment", "paid", "ready_for_pickup"], to: "canceled", actorUserId, cancelReason: reason });
   invalidateAnalyticsDashboard(clubId);
+  await safelySendOrderCancelledEmail(order.id);
   return order;
 }
 

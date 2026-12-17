@@ -16,7 +16,9 @@ import { createClubWithOwner, getPublishedSiteContent, publishClubSite } from ".
 import { upsertRateBand } from "../src/lib/services/operations";
 import { handleStripeWebhook, recordManualPayment, stripeWebhookTestSignature } from "../src/lib/services/payments";
 import { adjustInventory, cancelOrder, createProductOrder, expireProductOrders, listInventoryEvents, listLowStockAlerts, listOrders, markOrderCollected, markOrderPaid, markOrderReady, upsertProduct } from "../src/lib/services/shop";
-import { sendOrderConfirmationEmail } from "../src/lib/services/email";
+import { safelySendContactMessageEmails, safelySendTourLeadEmails, sendOrderConfirmationEmail } from "../src/lib/services/email";
+import { createContactMessage } from "../src/lib/services/contact-messages";
+import { createTourLead } from "../src/lib/services/tour-leads";
 import { confirmUploadedAsset, createUploadTarget, MAX_VIDEO_UPLOAD_BYTES, putObject, saveAsset, verifyLocalUploadToken } from "../src/lib/storage";
 import { getAnalyticsDashboard, recordStripeBookingConfirmed } from "../src/lib/services/analytics";
 import type { User } from "../src/lib/types";
@@ -181,7 +183,7 @@ describe("payments and guest cancellation", () => {
     const fixture = await createFixtureClub({ slug: "manual-pay", ownerEmail: "manual@example.test" });
     const reservation = await createStaffReservation({
       clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
-      startsAt: clubTimeUtc(4, 9 * 60), endsAt: clubTimeUtc(4, 10 * 60), customerName: "Cash Player"
+      startsAt: clubTimeUtc(4, 9 * 60), endsAt: clubTimeUtc(4, 10 * 60), customerName: "Cash Player", customerEmail: "cash@example.test"
     });
     const input = {
       clubId: fixture.club.id,
@@ -197,6 +199,11 @@ describe("payments and guest cancellation", () => {
     expect(second.id).toBe(first.id);
     const count = await one<{ count: string }>("SELECT count(*) FROM payments WHERE idempotency_key='same-request'");
     expect(Number(count?.count)).toBe(1);
+    const receipt = await one<{ template: string; status: string; recipient: string }>(
+      "SELECT template,status,recipient FROM transactional_emails WHERE payment_id=$1 AND template='payment_receipt'",
+      [first.id]
+    );
+    expect(receipt).toMatchObject({ status: "sent", recipient: "cash@example.test" });
 
     const other = await createFixtureClub({ slug: "other-pay", ownerEmail: "otherpay@example.test" });
     await expect(recordManualPayment({
@@ -235,6 +242,8 @@ describe("payments and guest cancellation", () => {
     expect(Number(paymentCount?.count)).toBe(1);
     const converted = await getCourtEventForClub(hold.hold.id, fixture.club.id);
     expect(converted?.event_type).toBe("reservation");
+    const emailTemplates = await query<{ template: string }>("SELECT template FROM transactional_emails WHERE court_event_id=$1 OR payment_id=(SELECT id FROM payments WHERE provider_payment_id='pi_test_confirm')", [hold.hold.id]);
+    expect(emailTemplates.rows.map((row) => row.template).sort()).toEqual(["booking_confirmation", "payment_receipt", "staff_booking_confirmation"]);
   });
 
   it("marks late payment after hold expiration for review instead of confirming inventory", async () => {
@@ -267,7 +276,7 @@ describe("payments and guest cancellation", () => {
     const fixture = await createFixtureClub({ slug: "cancel-club", ownerEmail: "cancel@example.test" });
     const future = await createStaffReservation({
       clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
-      startsAt: clubTimeUtc(5, 8 * 60), endsAt: clubTimeUtc(5, 9 * 60), customerName: "Future Player"
+      startsAt: clubTimeUtc(5, 8 * 60), endsAt: clubTimeUtc(5, 9 * 60), customerName: "Future Player", customerEmail: "future@example.test"
     });
     const direct = await requestGuestCancellation(future.guestToken);
     expect(direct.state).toBe("cancelled");
@@ -277,12 +286,55 @@ describe("payments and guest cancellation", () => {
     await query("UPDATE booking_policies SET cancellation_cutoff_minutes = 4320 WHERE club_id = $1", [fixture.club.id]);
     const soon = await createStaffReservation({
       clubId: fixture.club.id, clubTimezone: fixture.club.timezone, courtId: fixture.court.id,
-      startsAt: clubTimeUtc(1, 8 * 60), endsAt: clubTimeUtc(1, 9 * 60), customerName: "Soon Player"
+      startsAt: clubTimeUtc(1, 8 * 60), endsAt: clubTimeUtc(1, 9 * 60), customerName: "Soon Player", customerEmail: "soon@example.test"
     });
     const requested = await requestGuestCancellation(soon.guestToken);
     expect(requested.state).toBe("requested");
+    const cancellationTemplates = await query<{ template: string; recipient: string }>(
+      "SELECT template,recipient FROM transactional_emails WHERE court_event_id=$1 AND template LIKE '%cancellation%' OR court_event_id=$1 AND template='staff_booking_cancelled' ORDER BY template",
+      [soon.reservation.id]
+    );
+    expect(cancellationTemplates.rows.map((row) => row.template).sort()).toEqual(["booking_cancellation_requested", "staff_cancellation_requested"]);
+    const directTemplates = await query<{ template: string }>("SELECT template FROM transactional_emails WHERE court_event_id=$1 ORDER BY template", [future.reservation.id]);
+    expect(directTemplates.rows.map((row) => row.template)).toEqual(expect.arrayContaining(["booking_cancellation_confirmed", "staff_booking_cancelled"]));
   });
 });
+
+describe("communication notifications", () => {
+  it("sends customer confirmations and staff alerts for contact messages and tour leads", async () => {
+    const fixture = await createFixtureClub({ slug: "communications-club", ownerEmail: "communications@example.test" });
+    const message = await createContactMessage({
+      clubId: fixture.club.id,
+      name: "Curious Player",
+      email: "curious@example.test",
+      subject: "Membership question",
+      message: "Could someone tell me about family membership?"
+    });
+    await safelySendContactMessageEmails(message.id);
+    const lead = await createTourLead({
+      clubId: fixture.club.id,
+      name: "Tour Guest",
+      email: "tour@example.test",
+      preferredWindows: ["weekend"],
+      householdInterest: ["tennis"],
+      preferredReply: "email",
+      notes: "Saturday morning works best"
+    });
+    await safelySendTourLeadEmails(lead.id);
+    const rows = await query<{ template: string; audience: string; recipient: string; reply_to: string }>(
+      "SELECT template,audience,recipient,reply_to::text FROM transactional_emails WHERE club_id=$1 ORDER BY template",
+      [fixture.club.id]
+    );
+    expect(rows.rows).toHaveLength(4);
+    expect(rows.rows.map((row) => row.template).sort()).toEqual([
+      "contact_message_confirmation", "staff_contact_message", "staff_tour_lead", "tour_lead_confirmation"
+    ]);
+    expect(rows.rows.find((row) => row.template === "staff_contact_message")).toMatchObject({
+      audience: "staff", recipient: "club@example.test", reply_to: "curious@example.test"
+    });
+  });
+});
+
 
 describe("pickup pro shop inventory", () => {
   it("lets only one concurrent checkout buy the last item", async () => {
@@ -367,6 +419,7 @@ describe("pickup pro shop inventory", () => {
       [order.order.id]
     );
     expect(confirmation).toMatchObject({ status: "sent", provider: "log", template: "order_confirmation" });
+    expect(await one("SELECT id FROM transactional_emails WHERE order_id=$1 AND template='staff_order_received'", [order.order.id])).toBeDefined();
     expect((await sendOrderConfirmationEmail(order.order.id)).duplicate).toBe(true);
     const emailCount = await one<{ count: string }>("SELECT count(*) FROM transactional_emails WHERE order_id=$1 AND template='order_confirmation'", [order.order.id]);
     expect(Number(emailCount?.count)).toBe(1);
@@ -379,6 +432,7 @@ describe("pickup pro shop inventory", () => {
     expect((await one<{ inventory_count: number }>("SELECT inventory_count FROM products WHERE id=$1", [product.id]))?.inventory_count).toBe(5);
     const restoreEvent = await one<{ delta: number }>("SELECT delta FROM inventory_events WHERE order_id=$1 AND product_variant_id=$2 AND delta=2", [order.order.id, junior23.id]);
     expect(restoreEvent?.delta).toBe(2);
+    expect(await one("SELECT id FROM transactional_emails WHERE order_id=$1 AND template='order_cancelled'", [order.order.id])).toBeDefined();
   });
 
   it("writes manual inventory adjustments to the ledger and exposes low-stock alerts", async () => {

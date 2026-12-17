@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getClubBySlug } from "@/lib/db/tenancy";
 import { createTourLead } from "@/lib/services/tour-leads";
+import { safelySendTourLeadEmails } from "@/lib/services/email";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
   // honeypot — bots fill hidden fields, humans never see it
   if (body.website) return NextResponse.json({ ok: true });
+  let leadId = "";
   try {
-    await createTourLead({
+    const lead = await createTourLead({
       clubId: club.id,
       name: String(body.name || ""),
       email: String(body.email || ""),
@@ -27,8 +29,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       householdInterest: Array.isArray(body.householdInterest) ? body.householdInterest.map(String) : [],
       preferredReply: (body.preferredReply === "phone" || body.preferredReply === "text" ? body.preferredReply : "email") as "email" | "phone" | "text"
     });
+    leadId = lead.id;
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : "Could not save your request" }, { status: 400 });
   }
+  await safelySendTourLeadEmails(leadId);
   return NextResponse.json({ ok: true });
 }

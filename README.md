@@ -151,9 +151,11 @@ Owners and front-desk staff manage the pickup-only pro shop from `/dashboard/[cl
 
 The order queue defaults to the open worklist, supports status and customer search, and exposes one-click paid/ready/collected/cancel transitions. Cancellation and unpaid expiry restock variant-aware inventory transactionally. `/dashboard/[clubId]/shop/pickups` is the printable front-desk board grouped into ready, preparing, awaiting-payment, and collected-today orders. Low-stock alerts also surface on the dashboard overview for roles with shop permission.
 
-## Transactional order email
+## Transactional email
 
-Placing a pickup order queues an order-confirmation email, and marking an order ready for pickup queues a ready-for-pickup notification. Templates include the item/variant breakdown, total, pickup instructions, club contact/location, and the secure customer order link. Deliveries are persisted in `transactional_emails` and are idempotent per order/template; development defaults to a logging provider, while production can use Resend via `RESEND_API_KEY` and `TRANSACTIONAL_EMAIL_FROM`.
+Court bookings, guest cancellation confirmations/requests, staff cancellation alerts, staff-created reservations, reschedules, payment and refund receipts, pickup-order confirmations/ready/cancelled notices, contact-form confirmations, tour-lead confirmations, and staff alerts are rendered as branded HTML plus plain-text transactional email. Customer messages reply to the club; staff alerts reply to the customer where applicable. Deliveries are persisted in `transactional_emails` with entity links, audience, reply-to, delivery status, provider response, attempts, and idempotency keys so webhook retries cannot duplicate customer mail.
+
+Development defaults to the `log` provider, which records messages as sent without calling an external service. For real delivery, verify a sending domain in Resend and configure `RESEND_API_KEY` plus `TRANSACTIONAL_EMAIL_FROM` (for example `Courtier Clubs <notifications@yourdomain.com>`). `ORDER_TOKEN_ENCRYPTION_KEY` must be a stable production secret because it protects recoverable guest booking/order links included in email.
 
 ## Marketing analytics
 

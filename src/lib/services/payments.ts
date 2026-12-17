@@ -5,6 +5,7 @@ import type { CourtEvent } from "@/lib/types";
 import { convertHoldToReservation, markHoldExpired } from "@/lib/services/bookings";
 import { recordStripeBookingConfirmed } from "@/lib/services/analytics";
 import { markOrderPaid } from "@/lib/services/shop";
+import { safelySendPaymentReceiptEmail, safelySendRefundReceiptEmail, safelySendBookingConfirmationEmails } from "@/lib/services/email";
 
 export type PaymentRow = {
   id: string;
@@ -102,6 +103,7 @@ export async function recordManualPayment(input: {
         input.recordedBy
       ]
     );
+    await safelySendPaymentReceiptEmail(result.rows[0].id);
     return result.rows[0];
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -269,7 +271,7 @@ export async function processStripeEvent(event: Stripe.Event) {
         return "late_payment_needs_review";
       }
       await markOrderPaid(order.id, clubId);
-      await insertStripePaymentIdempotently({
+      const payment = await insertStripePaymentIdempotently({
         clubId,
         productOrderId: order.id,
         amountCents: amount,
@@ -278,6 +280,7 @@ export async function processStripeEvent(event: Stripe.Event) {
         status: "succeeded",
         notes: "Stripe Checkout payment"
       });
+      if (payment) await safelySendPaymentReceiptEmail(payment.id);
       return "order_paid";
     }
     if (session.metadata?.type !== "court_booking") return "ignored";
@@ -308,7 +311,7 @@ export async function processStripeEvent(event: Stripe.Event) {
     });
     await convertHoldToReservation({ holdId: hold.id, clubId });
     await recordStripeBookingConfirmed({ clubId, holdId: hold.id, sessionId: session.metadata?.analytics_session_id || undefined });
-    await insertStripePaymentIdempotently({
+    const payment = await insertStripePaymentIdempotently({
       clubId,
       courtEventId: hold.id,
       amountCents: amount,
@@ -317,6 +320,8 @@ export async function processStripeEvent(event: Stripe.Event) {
       status: "succeeded",
       notes: "Stripe Checkout payment"
     });
+    if (payment) await safelySendPaymentReceiptEmail(payment.id);
+    await safelySendBookingConfirmationEmails(hold.id);
     return "confirmed";
   }
 
@@ -356,13 +361,15 @@ async function insertStripePaymentIdempotently(input: {
   notes: string;
 }) {
   try {
-    await query(
+    const result = await query<PaymentRow>(
       `INSERT INTO payments(club_id,court_event_id,product_order_id,amount_cents,currency,method,status,provider,provider_payment_id,idempotency_key,notes)
-       VALUES ($1,$2,$3,$4,$5,'stripe',$6,'stripe',$7,$8,$9)`,
+       VALUES ($1,$2,$3,$4,$5,'stripe',$6,'stripe',$7,$8,$9) RETURNING *`,
       [input.clubId, input.courtEventId || null, input.productOrderId || null, input.amountCents, input.currency, input.status, input.paymentIntentId, `stripe:${input.paymentIntentId}`, input.notes]
     );
+    return result.rows[0];
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
+    return undefined;
   }
 }
 
@@ -407,5 +414,6 @@ export async function refundPayment(input: { paymentId: string; clubId: string; 
     `INSERT INTO audit_log(club_id,user_id,action,entity_type,entity_id,metadata) VALUES ($1,$2,'refund','payment',$3,$4)`,
     [input.clubId, input.actorUserId || null, input.paymentId, JSON.stringify({ amountCents: amount })]
   );
+  await safelySendRefundReceiptEmail(input.paymentId, amount);
   return result.rows[0];
 }

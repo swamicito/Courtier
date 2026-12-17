@@ -13,10 +13,11 @@ export async function createContactMessage(input: {
   if (!name) throw new Error("Name is required");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("A valid email is required");
   if (message.length < 4) throw new Error("Tell us a little more — the message is very short");
-  await query(
-    `INSERT INTO contact_messages(club_id,name,email,phone,subject,message) VALUES ($1,$2,$3,$4,$5,$6)`,
+  const result = await query<{ id: string }>(
+    `INSERT INTO contact_messages(club_id,name,email,phone,subject,message) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
     [input.clubId, name, email, cleanText(input.phone, 40), cleanText(input.subject, 160), message]
   );
+  return { id: result.rows[0].id };
 }
 
 export async function listContactMessages(clubId: string) {
