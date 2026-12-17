@@ -14,6 +14,7 @@ export type Page =
   | 'visit'
   | 'champions'
   | 'contract'
+  | 'updates'
 export type Slot =
   | 'booking'
   | 'application'
@@ -22,6 +23,7 @@ export type Slot =
   | 'store'
   | 'account'
   | 'upcoming'
+  | 'updates'
 export type Track = { name: string; label: string; intro: string; groups: [string, string][] }
 export type Club = {
   name: string

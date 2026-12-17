@@ -12,9 +12,14 @@ export default async function Updates({ params }: { params: Promise<{ slug: stri
   if (!club) notFound();
   const published = await getPublishedSiteContent(club.id);
   if (!published) notFound();
+  const data = await loadSiteData(club, false);
   if (published.content.theme === "heritage") {
     const { renderHeritagePath } = await import("@/themes/heritage/render");
-    return renderHeritagePath({ club, content: published.content, data: await loadSiteData(club, false), preview: false, segments: ["updates"] });
+    return renderHeritagePath({ club, content: published.content, data, preview: false, segments: ["updates"] });
   }
-  return <UpdatesPage club={club} content={published.content} data={await loadSiteData(club, false)} />;
+  if (published.content.theme === "varsity") {
+    const { renderVarsityPath } = await import("@/themes/varsity/render");
+    return renderVarsityPath({ club, content: published.content, data, preview: false, segments: ["updates"] });
+  }
+  return <UpdatesPage club={club} content={published.content} data={data} />;
 }

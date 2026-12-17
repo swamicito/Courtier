@@ -25,6 +25,28 @@ export function UpcomingPanel({ data }: { data: SiteData }) {
   );
 }
 
+export function UpdatesPanel({ data, compact = false }: { data: SiteData; compact?: boolean }) {
+  const posts = data.posts.slice(0, compact ? 3 : 12);
+  if (!posts.length) {
+    return <p className="gs-notice">The next club announcement will appear here. Call the front desk for the latest schedule and program news.</p>;
+  }
+  return (
+    <div className="gs-updates">
+      {posts.map((post) => (
+        <article className="gs-update" key={post.id}>
+          {post.image_asset_id ? <img src={`/api/files/${post.image_asset_id}`} alt="" /> : null}
+          <div>
+            {post.published_at ? <small>{new Date(post.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" })}</small> : null}
+            <h3>{post.title}</h3>
+            <p>{post.body}</p>
+            {post.link_url ? <a className="gs-inline" href={post.link_url}>{post.link_label || "Read more"}</a> : null}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 export function AccountPanel() {
   return (
     <div style={{ padding: "26px 0", maxWidth: 560 }}>

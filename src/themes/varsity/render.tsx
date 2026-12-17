@@ -11,7 +11,7 @@ import { ShopStorefront } from "@/components/ShopStorefront";
 import { ContactForm } from "@/components/ContactForm";
 import { VarsityAdapter } from "./adapter";
 import { edison, type Page, type Program } from "./content";
-import { UpcomingPanel, AccountPanel } from "./slots";
+import { UpcomingPanel, AccountPanel, UpdatesPanel } from "./slots";
 
 type SiteData = Awaited<ReturnType<typeof loadSiteData>>;
 
@@ -59,7 +59,8 @@ function linksFor(base: string): Record<string, string> {
     apply: `${base}/apply`,
     visit: `${base}/visit`,
     champions: `${base}/champions`,
-    contract: `${base}/contract`
+    contract: `${base}/contract`,
+    updates: `${base}/updates`
   };
 }
 
@@ -79,7 +80,8 @@ const SEGMENT_PAGES: Record<string, Page> = {
   apply: "apply",
   visit: "visit",
   champions: "champions",
-  contract: "contract"
+  contract: "contract",
+  updates: "updates"
 };
 
 const PROGRAM_PAGES: Program[] = ["juniors", "adults", "lessons", "pickleball", "summer"];
@@ -118,6 +120,7 @@ export async function renderVarsityPath({
   const modules: Parameters<typeof VarsityAdapter>[0]["modules"] = {};
   const applications: Parameters<typeof VarsityAdapter>[0]["applications"] = {};
   if (page === "home") modules.upcoming = <UpcomingPanel data={data} />;
+  if (page === "home" || page === "updates") modules.updates = <UpdatesPanel data={data} compact={page === "home"} />;
   if (page === "schedule") modules.calendar = <UpcomingPanel data={data} />;
   if (page === "player") modules.account = <AccountPanel />;
   if (page === "contract") modules.season = <ContactForm slug={club.slug} />;
