@@ -223,6 +223,7 @@ export function Varsity({ club: c, page, asset, href, render }: Props) {
   const clubLinks = () => [
     link('club', 'The facility'),
     link('rates', 'Rates & hours'),
+    link('updates', 'Club updates'),
     link('champions', 'Hall of fame'),
     link('visit', 'Contact & directions'),
   ]
@@ -461,6 +462,22 @@ export function Varsity({ club: c, page, asset, href, render }: Props) {
               </div>
             </nav>
             {directory}
+            <section className="gs-wrap gs-space">
+              <div className="gs-between gs-updates-head">
+                <div>
+                  <p className="gs-kicker">Club updates</p>
+                  <h2>News from the desk.</h2>
+                </div>
+                {link(
+                  'updates',
+                  <>
+                    All updates <Icon id="arrow" />
+                  </>,
+                  'gs-inline',
+                )}
+              </div>
+              {render('updates')}
+            </section>
             <div className="gs-band">
               <div className="gs-wrap gs-space">{render('upcoming')}</div>
             </div>
@@ -563,6 +580,17 @@ export function Varsity({ club: c, page, asset, href, render }: Props) {
           <>
             {intro('This week', 'Schedule')}
             <div className="gs-wrap gs-space">{render('calendar')}</div>
+          </>
+        )
+      case 'updates':
+        return (
+          <>
+            {intro(
+              'Front desk',
+              'Club updates',
+              'Announcements, program news and schedule changes from the front desk.',
+            )}
+            <div className="gs-wrap gs-space">{render('updates')}</div>
           </>
         )
       case 'player':

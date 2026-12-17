@@ -595,6 +595,49 @@
   margin: 18px 0 32px;
   max-width: none;
 }
+.gs-updates-head {
+  margin-bottom: clamp(28px, 3.4vw, 58px);
+}
+.gs-updates-head .gs-kicker {
+  margin-bottom: 12px;
+}
+.gs-updates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.gs-update {
+  background: #fff;
+  border-top: 5px solid var(--blue);
+  box-shadow: 0 1px 0 var(--rule);
+}
+.gs-update img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.gs-update > div {
+  padding: clamp(20px, 2.2vw, 34px);
+}
+.gs-update small {
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.gs-update h3 {
+  font-size: clamp(25px, 2vw, 34px);
+  margin-top: 10px;
+}
+.gs-update p {
+  font-size: 15px;
+  margin-top: 13px;
+}
+.gs-update .gs-inline {
+  margin-top: 18px;
+}
 .gs-varsity .gs-options {
   display: flex;
   flex-wrap: wrap;
@@ -730,7 +773,8 @@
     grid-template-columns: 1fr 1fr;
     gap: 30px;
   }
-  .gs-grid {
+  .gs-grid,
+  .gs-updates {
     grid-template-columns: 1fr 1fr;
     gap: 22px;
   }
@@ -861,6 +905,7 @@
   }
   .gs-index,
   .gs-grid,
+  .gs-updates,
   .gs-pair {
     grid-template-columns: 1fr;
     gap: 30px;
