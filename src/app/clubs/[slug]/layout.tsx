@@ -8,13 +8,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!club) return {};
   const published = await getPublishedSiteContent(club.id);
   const iconId = published?.content.brand.iconAssetId;
-  if (!iconId) return {};
-  const url = `/api/files/${iconId}`;
+  const url = iconId ? `/api/files/${iconId}` : null;
   return {
-    icons: {
-      icon: [{ url, type: "image/png" }],
-      apple: [{ url, type: "image/png" }]
-    }
+    title: club.name,
+    description: club.description || `${club.name} — courts, programs, lessons and club information.`,
+    ...(url ? {
+      icons: {
+        icon: [{ url, type: "image/png" }],
+        apple: [{ url, type: "image/png" }]
+      }
+    } : {})
   };
 }
 

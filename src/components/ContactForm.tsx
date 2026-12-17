@@ -2,9 +2,32 @@
 
 import { useState } from "react";
 
-export function ContactForm({ slug, className = "", style }: { slug: string; className?: string; style?: React.CSSProperties }) {
+const DEFAULT_SUBJECTS = [
+  "Court booking question",
+  "Programs & lessons",
+  "Pro shop & stringing",
+  "Membership & billing",
+  "Feedback for the club",
+  "Something else"
+];
+
+export function ContactForm({
+  slug,
+  className = "",
+  style,
+  defaultSubject = "Court booking question",
+  subjectOptions
+}: {
+  slug: string;
+  className?: string;
+  style?: React.CSSProperties;
+  defaultSubject?: string;
+  subjectOptions?: string[];
+}) {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState("");
+  const baseSubjects = subjectOptions?.length ? subjectOptions : DEFAULT_SUBJECTS;
+  const subjects = baseSubjects.includes(defaultSubject) ? baseSubjects : [defaultSubject, ...baseSubjects];
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +58,7 @@ export function ContactForm({ slug, className = "", style }: { slug: string; cla
     return (
       <div className={className} style={style}>
         <h3 style={{ marginTop: 0 }}>Message received.</h3>
-        <p style={{ opacity: 0.75, fontSize: 14.5, lineHeight: 1.6 }}>Thank you — it lands directly on the front desk dashboard, not in an inbox nobody checks. The club replies within one business day.</p>
+        <p style={{ opacity: 0.75, fontSize: 14.5, lineHeight: 1.6 }}>Thank you — your message has been sent to the club’s front desk team. They will follow up using the contact details you provided.</p>
       </div>
     );
   }
@@ -55,13 +78,8 @@ export function ContactForm({ slug, className = "", style }: { slug: string; cla
           <input name="phone" type="tel" autoComplete="tel" />
         </label>
         <label className="contact-field">Subject
-          <select name="subject" defaultValue="Court booking question">
-            <option>Court booking question</option>
-            <option>Programs & lessons</option>
-            <option>Pro shop & stringing</option>
-            <option>Membership & billing</option>
-            <option>Feedback for the club</option>
-            <option>Something else</option>
+          <select name="subject" defaultValue={defaultSubject}>
+            {subjects.map((subject) => <option key={subject}>{subject}</option>)}
           </select>
         </label>
         <label className="contact-field">Message

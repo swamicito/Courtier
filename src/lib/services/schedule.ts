@@ -116,9 +116,10 @@ export async function quoteCourtPrice(input: {
   timezone: string;
   startsAt: Date;
   endsAt: Date;
+  rateBands?: RateBand[];
 }) {
   if (input.endsAt <= input.startsAt) throw new Error("End time must be after start time");
-  const bands = await getRateBands(input.clubId);
+  const bands = input.rateBands || await getRateBands(input.clubId);
   if (bands.length === 0) throw new Error("No active rate bands are configured");
 
   const totalMinutes = Math.round((input.endsAt.getTime() - input.startsAt.getTime()) / 60_000);
@@ -240,6 +241,7 @@ export async function getAvailability(input: {
     return { window, courts: courts.map((court) => ({ court, slots: [], events: [] })) };
   }
   const events = await activeEventsForRange(input.clubId, window.openAt, window.closeAt);
+  const rateBands = await getRateBands(input.clubId);
   const now = new Date();
   const earliest = new Date(now.getTime() + policy.min_booking_notice_minutes * 60_000);
   const latest = new Date(now.getTime() + policy.max_booking_days * 24 * 60 * 60 * 1000);
@@ -258,7 +260,7 @@ export async function getAvailability(input: {
       if (input.publicOnly && (startsAt < earliest || startsAt > latest)) continue;
       const overlaps = courtEvents.some((event) => new Date(event.starts_at) < endsAt && new Date(event.ends_at) > startsAt);
       if (overlaps) continue;
-      const quote = await quoteCourtPrice({ clubId: input.clubId, timezone: input.timezone, startsAt, endsAt });
+      const quote = await quoteCourtPrice({ clubId: input.clubId, timezone: input.timezone, startsAt, endsAt, rateBands });
       const startParts = utcToClub(startsAt, input.timezone);
       const endParts = utcToClub(endsAt, input.timezone);
       slots.push({

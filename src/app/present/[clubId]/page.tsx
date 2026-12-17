@@ -19,6 +19,10 @@ export default async function PresentPage({ params }: { params: Promise<{ clubId
     const { renderHeritagePath } = await import("@/themes/heritage/render");
     return renderHeritagePath({ club, content: draft.content, data, preview: true, segments: [], baseOverride: `/present/${club.id}` });
   }
+  if (draft.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: draft.content, data, preview: true, segments: [], baseOverride: `/present/${club.id}` });
+  }
   if (draft.content.theme === "varsity") {
     const { renderVarsityPath } = await import("@/themes/varsity/render");
     return renderVarsityPath({ club, content: draft.content, data, preview: true, segments: [], baseOverride: `/present/${club.id}` });

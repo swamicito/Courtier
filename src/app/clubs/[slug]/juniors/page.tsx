@@ -6,7 +6,7 @@ import { renderVarsityPath } from "@/themes/varsity/render";
 
 export const dynamic = "force-dynamic";
 
-export default async function VarsityPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function JuniorsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const club = await getClubBySlug(slug);
   if (!club) notFound();
@@ -16,6 +16,10 @@ export default async function VarsityPage({ params }: { params: Promise<{ slug: 
   if (published.content.theme === "heritage") {
     const { renderHeritagePath } = await import("@/themes/heritage/render");
     return renderHeritagePath({ club, content: published.content, data, preview: false, segments: ["juniors"] });
+  }
+  if (published.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: published.content, data, preview: false, segments: ["juniors"] });
   }
   if (published.content.theme !== "varsity") notFound();
   return renderVarsityPath({ club, content: published.content, data, preview: false, segments: ["juniors"] });
