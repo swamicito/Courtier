@@ -54,7 +54,11 @@ export function Flight({ hero, asset }: { hero: Content['hero']; asset: (key: st
 
     video.addEventListener('loadeddata', ready)
     video.addEventListener('playing', ready)
+    video.addEventListener('pause', resume)
     document.addEventListener('visibilitychange', resume)
+    window.addEventListener('scroll', resume, { passive: true })
+    window.addEventListener('pointerdown', resume, { passive: true })
+    window.addEventListener('touchstart', resume, { passive: true })
     portrait.addEventListener('change', reset)
     reduce.addEventListener('change', reset)
     start()
@@ -63,11 +67,15 @@ export function Flight({ hero, asset }: { hero: Content['hero']; asset: (key: st
       alive = false
       video.removeEventListener('loadeddata', ready)
       video.removeEventListener('playing', ready)
+      video.removeEventListener('pause', resume)
       document.removeEventListener('visibilitychange', resume)
       portrait.removeEventListener('change', reset)
       reduce.removeEventListener('change', reset)
+      window.removeEventListener('scroll', resume)
       window.removeEventListener('pointerdown', start)
       window.removeEventListener('touchstart', start)
+      window.removeEventListener('pointerdown', resume)
+      window.removeEventListener('touchstart', resume)
       video.pause()
     }
   }, [wide, narrow])

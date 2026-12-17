@@ -96,7 +96,11 @@ function Film({ hero, asset }: { hero: Club['hero']; asset: Props['asset'] }) {
 
     v.addEventListener('loadeddata', ready)
     v.addEventListener('playing', ready)
+    v.addEventListener('pause', resume)
     document.addEventListener('visibilitychange', resume)
+    window.addEventListener('scroll', resume, { passive: true })
+    window.addEventListener('pointerdown', resume, { passive: true })
+    window.addEventListener('touchstart', resume, { passive: true })
     quiet.addEventListener('change', reset)
     portrait.addEventListener('change', reset)
     start()
@@ -105,11 +109,15 @@ function Film({ hero, asset }: { hero: Club['hero']; asset: Props['asset'] }) {
       alive = false
       v.removeEventListener('loadeddata', ready)
       v.removeEventListener('playing', ready)
+      v.removeEventListener('pause', resume)
       quiet.removeEventListener('change', reset)
       portrait.removeEventListener('change', reset)
       document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('scroll', resume)
       window.removeEventListener('pointerdown', start)
       window.removeEventListener('touchstart', start)
+      window.removeEventListener('pointerdown', resume)
+      window.removeEventListener('touchstart', resume)
       v.pause()
     }
   }, [wide, tall])
