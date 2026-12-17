@@ -79,6 +79,19 @@ function requireS3Bucket() {
   return bucket;
 }
 
+function objectKeyPrefix() {
+  const raw = (process.env.S3_KEY_PREFIX || "").trim().replace(/^\/+|\/+$/g, "");
+  if (!raw) return "";
+  if (raw.length > 160 || raw.includes("..") || raw.includes("\\") || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(raw)) {
+    throw new Error("Invalid S3_KEY_PREFIX");
+  }
+  return `${raw}/`;
+}
+
+function physicalStorageKey(storageKey: string) {
+  return `${objectKeyPrefix()}${storageKey}`;
+}
+
 function localRoot() {
   return path.join(/*turbopackIgnore: true*/ process.cwd(), process.env.LOCAL_OBJECT_DIR || ".data/objects");
 }
@@ -169,7 +182,7 @@ export async function putObject(storageKey: string, bytes: Buffer, contentType: 
     await s3Client().send(
       new PutObjectCommand({
         Bucket: requireS3Bucket(),
-        Key: storageKey,
+        Key: physicalStorageKey(storageKey),
         Body: bytes,
         ContentType: contentType,
         CacheControl: "private, max-age=0, must-revalidate"
@@ -191,7 +204,7 @@ export async function statObject(storageKey: string, fallbackContentType: string
   assertSafeStorageKey(storageKey);
   if (objectStorageProvider() === "s3") {
     try {
-      const result = await s3Client().send(new HeadObjectCommand({ Bucket: requireS3Bucket(), Key: storageKey }));
+      const result = await s3Client().send(new HeadObjectCommand({ Bucket: requireS3Bucket(), Key: physicalStorageKey(storageKey) }));
       return { contentType: result.ContentType || fallbackContentType, size: Number(result.ContentLength || 0) };
     } catch (error) {
       if (isMissingObjectError(error)) return null;
@@ -219,7 +232,7 @@ export async function getObjectStream(
       const result = await s3Client().send(
         new GetObjectCommand({
           Bucket: requireS3Bucket(),
-          Key: storageKey,
+          Key: physicalStorageKey(storageKey),
           Range: range ? `bytes=${range.start}-${range.end}` : undefined
         })
       );
@@ -291,7 +304,7 @@ export async function createUploadTarget(input: { clubId: string; filename: stri
   if (objectStorageProvider() === "s3") {
     const command = new PutObjectCommand({
       Bucket: requireS3Bucket(),
-      Key: storageKey,
+      Key: physicalStorageKey(storageKey),
       ContentType: validated.contentType
     });
     const uploadUrl = await getSignedUrl(s3Client(), command, { expiresIn: 15 * 60 });
