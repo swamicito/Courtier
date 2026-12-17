@@ -12,9 +12,15 @@ export default async function ProgramsRoute({ params, searchParams }: { params: 
   const club = await getClubBySlug(slug);
   if (!club) notFound();
   const published = await getPublishedSiteContent(club.id);
-  if (!published || !["clubhouse", "varsity"].includes(published.content.theme)) notFound();
-  if (published.content.theme === "varsity") {
-    return renderVarsityPath({ club, content: published.content, data: await loadSiteData(club, false), preview: false, segments: ["programs"] });
+  if (!published) notFound();
+  const data = await loadSiteData(club, false);
+  if (published.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: published.content, data, preview: false, segments: ["programs"] });
   }
-  return renderClubhousePath({ club, content: published.content, data: await loadSiteData(club, false), preview: false, segments: ["programs"], searchParams: await searchParams });
+  if (published.content.theme === "varsity") {
+    return renderVarsityPath({ club, content: published.content, data, preview: false, segments: ["programs"] });
+  }
+  if (published.content.theme !== "clubhouse") notFound();
+  return renderClubhousePath({ club, content: published.content, data, preview: false, segments: ["programs"], searchParams: await searchParams });
 }

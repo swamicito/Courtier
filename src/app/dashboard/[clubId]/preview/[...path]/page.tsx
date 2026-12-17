@@ -19,6 +19,10 @@ export default async function PreviewSubroute({ params, searchParams }: { params
     const { renderHeritagePath } = await import("@/themes/heritage/render");
     return renderHeritagePath({ club, content: draft.content, data, preview: true, segments: path });
   }
+  if (draft.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: draft.content, data, preview: true, segments: path, searchParams: await searchParams });
+  }
   if (draft.content.theme === "varsity") {
     const { renderVarsityPath } = await import("@/themes/varsity/render");
     return renderVarsityPath({ club, content: draft.content, data, preview: true, segments: path, searchParams: await searchParams });

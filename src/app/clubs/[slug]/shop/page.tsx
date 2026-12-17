@@ -13,11 +13,17 @@ export default async function Shop({ params }: { params: Promise<{ slug: string 
   const club = await getClubBySlug(slug);
   if (!club) notFound();
   const published = await getPublishedSiteContent(club.id);
-  if (!published || !published.content.features.shopEnabled) notFound();
+  if (!published) notFound();
+  const isBirch = published.content.theme === "birch-avenue";
+  if (!isBirch && !published.content.features.shopEnabled) notFound();
   const data = await loadSiteData(club, false);
-    if (published.content.theme === "heritage") {
+  if (published.content.theme === "heritage") {
     const { renderHeritagePath } = await import("@/themes/heritage/render");
     return renderHeritagePath({ club, content: published.content, data, preview: false, segments: ["shop"] });
+  }
+  if (isBirch) {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: published.content, data, preview: false, segments: ["shop"] });
   }
   if (published.content.theme === "varsity") {
     const { renderVarsityPath } = await import("@/themes/varsity/render");

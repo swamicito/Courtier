@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { analyticsSessionId } from "@/lib/analytics-client";
 import { SignaturePad } from "@/components/SignaturePad";
@@ -18,9 +18,24 @@ type HoldResponse = {
   error?: string;
 };
 
-export function BookingWidget({ slug, initialDate, waiverText }: { slug: string; initialDate: string; waiverText?: string }) {
+export function BookingWidget({
+  slug,
+  initialDate,
+  initialDuration = 60,
+  initialCourtId,
+  initialStartsAt,
+  waiverText
+}: {
+  slug: string;
+  initialDate: string;
+  initialDuration?: number;
+  initialCourtId?: string;
+  initialStartsAt?: string;
+  waiverText?: string;
+}) {
+  const validInitialDuration = [60, 90, 120].includes(initialDuration) ? initialDuration : 60;
   const [date, setDate] = useState(initialDate);
-  const [duration, setDuration] = useState(60);
+  const [duration, setDuration] = useState(validInitialDuration);
   const [availabilityResult, setAvailabilityResult] = useState<{ key: string; data?: Availability; error?: string } | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [holdError, setHoldError] = useState("");
@@ -32,7 +47,10 @@ export function BookingWidget({ slug, initialDate, waiverText }: { slug: string;
   const [checkoutMessage, setCheckoutMessage] = useState("");
   const [signature, setSignature] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [requestedSlotMissing, setRequestedSlotMissing] = useState(false);
   const availabilityKey = `${date}|${duration}`;
+
+  const consumedInitialSelection = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,13 +58,28 @@ export function BookingWidget({ slug, initialDate, waiverText }: { slug: string;
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || "Availability failed");
-        if (!cancelled) setAvailabilityResult({ key: availabilityKey, data: body });
+        if (cancelled) return;
+        setAvailabilityResult({ key: availabilityKey, data: body });
+        if (!consumedInitialSelection.current && initialStartsAt) {
+          consumedInitialSelection.current = true;
+          let matched = false;
+          for (const court of body.courts || []) {
+            if (initialCourtId && court.court.id !== initialCourtId) continue;
+            const slot = (court.slots || []).find((candidate: Slot) => candidate.startsAt === initialStartsAt);
+            if (slot) {
+              setSelected({ courtId: court.court.id, courtName: court.court.name, slot });
+              matched = true;
+              break;
+            }
+          }
+          setRequestedSlotMissing(!matched);
+        }
       })
       .catch((err) => {
         if (!cancelled) setAvailabilityResult({ key: availabilityKey, error: err instanceof Error ? err.message : "Availability failed" });
       });
     return () => { cancelled = true; };
-  }, [slug, date, duration, availabilityKey]);
+  }, [slug, date, duration, availabilityKey, initialCourtId, initialStartsAt]);
 
   function changeSearch(nextDate: string, nextDuration: number) {
     setDate(nextDate);
@@ -57,10 +90,17 @@ export function BookingWidget({ slug, initialDate, waiverText }: { slug: string;
     setCheckoutMessage("");
     setSignature("");
     setAgreed(false);
+    setRequestedSlotMissing(false);
   }
 
   const currentAvailability = availabilityResult?.key === availabilityKey ? availabilityResult : null;
   const availability = currentAvailability?.data || null;
+
+  function chooseSlot(courtId: string, courtName: string, slot: Slot) {
+    setSelected({ courtId, courtName, slot });
+    setRequestedSlotMissing(false);
+  }
+
   const availabilityLoading = !currentAvailability;
   const availabilityError = currentAvailability?.error || "";
   const loading = availabilityLoading || actionLoading;
@@ -117,6 +157,30 @@ export function BookingWidget({ slug, initialDate, waiverText }: { slug: string;
     }
   }
 
+  const contactDetails = selected ? (
+    <div className="card flat stack" style={{ borderStyle: "dashed" }}>
+      <h3>3. Your contact details</h3>
+      <p className="muted small">{selected.courtName} · {new Date(selected.slot.startsAt).toLocaleString()} · {formatMoney(selected.slot.priceCents)}</p>
+      <div className="form-grid">
+        <div className="field"><label>Name</label><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} autoComplete="name" /></div>
+        <div className="field"><label>Email</label><input type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} autoComplete="email" /></div>
+        <div className="field full"><label>Phone (optional)</label><input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} autoComplete="tel" /></div>
+      </div>
+      {waiverText ? (
+        <div className="field full stack" style={{ gap: 8 }}>
+          <label style={{ fontWeight: 600 }}>Liability waiver — required</label>
+          <div className="waiver-box">{waiverText}</div>
+          <label className="row" style={{ gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
+            <span className="small">I have read and agree to the liability waiver above, and I understand that my drawn signature is legally binding.</span>
+          </label>
+          <SignaturePad onChange={setSignature} />
+        </div>
+      ) : null}
+      <button className="button" type="button" disabled={loading || !customerName || !customerEmail || (waiverText ? !agreed || !signature : false)} onClick={createHold}>Sign and hold this court</button>
+    </div>
+  ) : null;
+
   return (
     <section className="tenant-section" id="book">
       <div className="section-head">
@@ -136,48 +200,30 @@ export function BookingWidget({ slug, initialDate, waiverText }: { slug: string;
           {!hold ? (
             <div className="tenant-card stack">
               <h3>2. Select an available court</h3>
+              {requestedSlotMissing ? <div className="form-message error">The requested court time is no longer available. Choose one of the currently available times below.</div> : null}
               {availability?.courts.map((court) => (
-                <div className="court-availability" key={court.court.id}>
-                  <div className="spread"><strong>{court.court.name}</strong><span className="small muted">{court.court.indoor ? "Indoor" : "Outdoor"} · {court.court.surface}</span></div>
-                  {court.slots.length ? (
-                    <div className="slot-grid">
-                      {court.slots.map((slot) => (
-                        <button
-                          type="button"
-                          className={`slot-button ${selected?.courtId === court.court.id && selected.slot.startsAt === slot.startsAt ? "selected" : ""}`}
-                          key={`${court.court.id}-${slot.startsAt}`}
-                          onClick={() => setSelected({ courtId: court.court.id, courtName: court.court.name, slot })}
-                        >
-                          {slot.display}<br /><span className="small">{formatMoney(slot.priceCents)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : <p className="muted small">No public slots for this duration.</p>}
-                </div>
-              ))}
-              {selected ? (
-                <div className="card flat stack" style={{ borderStyle: "dashed" }}>
-                  <h3>3. Your contact details</h3>
-                  <p className="muted small">{selected.courtName} · {new Date(selected.slot.startsAt).toLocaleString()} · {formatMoney(selected.slot.priceCents)}</p>
-                  <div className="form-grid">
-                    <div className="field"><label>Name</label><input value={customerName} onChange={(e) => setCustomerName(e.target.value)} autoComplete="name" /></div>
-                    <div className="field"><label>Email</label><input type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} autoComplete="email" /></div>
-                    <div className="field full"><label>Phone (optional)</label><input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} autoComplete="tel" /></div>
+                <Fragment key={court.court.id}>
+                  <div className="court-availability">
+                    <div className="spread"><strong>{court.court.name}</strong><span className="small muted">{court.court.indoor ? "Indoor" : "Outdoor"} · {court.court.surface}</span></div>
+                    {court.slots.length ? (
+                      <div className="slot-grid">
+                        {court.slots.map((slot) => (
+                          <button
+                            type="button"
+                            className={`slot-button ${selected?.courtId === court.court.id && selected.slot.startsAt === slot.startsAt ? "selected" : ""}`}
+                            key={`${court.court.id}-${slot.startsAt}`}
+                            onClick={() => chooseSlot(court.court.id, court.court.name, slot)}
+                          >
+                            {slot.display}<br /><span className="small">{formatMoney(slot.priceCents)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : <p className="muted small">No public slots for this duration.</p>}
                   </div>
-                  {waiverText ? (
-                    <div className="field full stack" style={{ gap: 8 }}>
-                      <label style={{ fontWeight: 600 }}>Liability waiver — required</label>
-                      <div className="waiver-box">{waiverText}</div>
-                      <label className="row" style={{ gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
-                        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />
-                        <span className="small">I have read and agree to the liability waiver above, and I understand that my drawn signature is legally binding.</span>
-                      </label>
-                      <SignaturePad onChange={setSignature} />
-                    </div>
-                  ) : null}
-                  <button className="button" type="button" disabled={loading || !customerName || !customerEmail || (waiverText ? !agreed || !signature : false)} onClick={createHold}>Sign and hold this court</button>
-                </div>
-              ) : <p className="muted">Select an available start time to continue.</p>}
+                  {selected?.courtId === court.court.id ? contactDetails : null}
+                </Fragment>
+              ))}
+              {!selected ? <p className="muted">Select an available start time to continue.</p> : null}
             </div>
           ) : (
             <div className="tenant-card stack">

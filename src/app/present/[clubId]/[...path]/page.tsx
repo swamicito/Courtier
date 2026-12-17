@@ -6,8 +6,15 @@ import { loadSiteData } from "@/lib/services/public-site";
 
 export const dynamic = "force-dynamic";
 
-export default async function PresentSubroute({ params }: { params: Promise<{ clubId: string; path: string[] }> }) {
+export default async function PresentSubroute({
+  params,
+  searchParams
+}: {
+  params: Promise<{ clubId: string; path: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { clubId, path } = await params;
+  const search = await searchParams;
   const user = await requireUser();
   if (!await getMembership(user.id, clubId)) notFound();
   const club = await getClubById(clubId);
@@ -17,6 +24,10 @@ export default async function PresentSubroute({ params }: { params: Promise<{ cl
   if (draft.content.theme === "heritage") {
     const { renderHeritagePath } = await import("@/themes/heritage/render");
     return renderHeritagePath({ club, content: draft.content, data, preview: true, segments: path, baseOverride: `/present/${club.id}` });
+  }
+  if (draft.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: draft.content, data, preview: true, segments: path, baseOverride: `/present/${club.id}`, searchParams: search });
   }
   if (draft.content.theme === "varsity") {
     const { renderVarsityPath } = await import("@/themes/varsity/render");

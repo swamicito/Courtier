@@ -6,11 +6,17 @@ import { renderVarsityPath } from "@/themes/varsity/render";
 
 export const dynamic = "force-dynamic";
 
-export default async function VarsityPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function LessonsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const club = await getClubBySlug(slug);
   if (!club) notFound();
   const published = await getPublishedSiteContent(club.id);
-  if (!published || published.content.theme !== "varsity") notFound();
-  return renderVarsityPath({ club, content: published.content, data: await loadSiteData(club, false), preview: false, segments: ["lessons"] });
+  if (!published) notFound();
+  const data = await loadSiteData(club, false);
+  if (published.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: published.content, data, preview: false, segments: ["lessons"] });
+  }
+  if (published.content.theme !== "varsity") notFound();
+  return renderVarsityPath({ club, content: published.content, data, preview: false, segments: ["lessons"] });
 }

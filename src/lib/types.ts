@@ -41,7 +41,7 @@ export type SiteSection = z.infer<typeof siteSectionSchema>;
 export const siteContentSchema = z.object({
   template: z.literal("club-v1").default("club-v1"),
   preset: z.enum(["classic", "modern", "coastal"]).default("classic"),
-  theme: z.enum(["classic", "noir-open", "club-blanc", "hard-court", "grass-court", "clubhouse", "varsity", "heritage"]).default("classic"),
+  theme: z.enum(["classic", "noir-open", "club-blanc", "hard-court", "grass-court", "clubhouse", "varsity", "heritage", "birch-avenue"]).default("classic"),
   brand: z.object({
     primary: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#17543A"),
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#D8E94E"),

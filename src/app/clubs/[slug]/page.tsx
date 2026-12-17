@@ -17,6 +17,10 @@ export default async function ClubHome({ params }: { params: Promise<{ slug: str
     const { renderHeritagePath } = await import("@/themes/heritage/render");
     return renderHeritagePath({ club, content: published.content, data, preview: false, segments: [] });
   }
+  if (published.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: published.content, data, preview: false, segments: [] });
+  }
   if (published.content.theme === "varsity") {
     const { renderVarsityPath } = await import("@/themes/varsity/render");
     return renderVarsityPath({ club, content: published.content, data, preview: false, segments: [] });

@@ -13,9 +13,13 @@ export default async function Contact({ params }: { params: Promise<{ slug: stri
   const published = await getPublishedSiteContent(club.id);
   if (!published) notFound();
   const data = await loadSiteData(club, false);
-    if (published.content.theme === "heritage") {
+  if (published.content.theme === "heritage") {
     const { renderHeritagePath } = await import("@/themes/heritage/render");
     return renderHeritagePath({ club, content: published.content, data, preview: false, segments: ["contact"] });
+  }
+  if (published.content.theme === "birch-avenue") {
+    const { renderBirchPath } = await import("@/themes/birch/render");
+    return renderBirchPath({ club, content: published.content, data, preview: false, segments: ["contact"] });
   }
   if (published.content.theme === "clubhouse") {
     const { renderClubhousePath } = await import("@/themes/clubhouse/render");

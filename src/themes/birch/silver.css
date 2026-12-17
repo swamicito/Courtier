@@ -1,0 +1,1069 @@
+@font-face {
+  font-family: BirchDisplay;
+  src: url('/silver/CormorantGaramond_400Regular.ttf');
+  font-display: swap;
+}
+@font-face {
+  font-family: BirchDisplay;
+  src: url('/silver/CormorantGaramond_400Regular_Italic.ttf');
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: BirchSans;
+  src: url('/silver/DMSans_400Regular.ttf');
+  font-display: swap;
+}
+@font-face {
+  font-family: BirchSans;
+  src: url('/silver/DMSans_700Bold.ttf');
+  font-weight: 700;
+  font-display: swap;
+}
+.ls {
+  --plum: #49216e;
+  --pine: #005b4e;
+  --paper: #faf7ef;
+  --rule: #d7d2c9;
+  --ink: #281934;
+  font:
+    16px/1.55 BirchSans,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  min-height: 100vh;
+  overflow-wrap: anywhere;
+}
+.ls * {
+  box-sizing: border-box;
+}
+.ls :is(h1, h2, h3, p, figure) {
+  margin: 0;
+}
+.ls :is(a, button, select) {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ls button {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.ls a:hover,
+.ls summary:hover {
+  color: #007d6e;
+}
+.ls :focus-visible {
+  outline: 3px solid #d68825;
+  outline-offset: 5px;
+}
+.ls-skip {
+  position: absolute;
+  top: -150px;
+}
+.ls-skip:focus {
+  top: 10px;
+  left: 5%;
+  background: white;
+  padding: 15px;
+  z-index: 20;
+}
+.ls header,
+.ls nav,
+.ls-actions,
+.ls-strip,
+.ls-times,
+.ls footer {
+  display: flex;
+  align-items: center;
+  gap: 2.3vw;
+}
+.ls header,
+.ls footer,
+.ls-strip {
+  justify-content: space-between;
+  padding: 0 5.2%;
+}
+.ls header {
+  border-top: 5px solid var(--plum);
+  height: 100px;
+  position: relative;
+  z-index: 3;
+  border-bottom: 1px solid var(--rule);
+}
+.ls header:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: #069c81;
+}
+.ls header .ls-logo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 8px;
+  background: var(--paper);
+  border-radius: 50%;
+  padding: 3px;
+}
+.ls-logo img {
+  display: block;
+  width: 108px;
+}
+.ls header nav,
+.ls header > button {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--plum);
+}
+.ls [aria-current='page']:not(.ls-logo, .ls-btn) {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.ls header > button,
+.ls header > div {
+  display: none;
+}
+.ls .ls-btn,
+.ls .ls-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ls .ls-btn {
+  padding: 18px 24px;
+  background: var(--plum);
+  color: white;
+  border-radius: 5px;
+}
+.ls .ls-btn:hover {
+  background: var(--pine);
+  color: white;
+}
+.ls header .ls-btn {
+  padding: 14px 19px;
+  font-size: 14px;
+}
+.ls .ls-btn:after,
+.ls .ls-line:after {
+  content: '↗';
+  font: 19px Arial;
+}
+.ls .ls-line {
+  border-bottom: 1px solid;
+  padding: 7px 0;
+  gap: 12px;
+}
+.ls .ls-line:after {
+  content: '→';
+}
+.ls :is(h1, h2, h3) {
+  font:
+    400 clamp(69px, 7vw, 136px) / 0.94 BirchDisplay,
+    Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  color: var(--plum);
+}
+.ls h2 {
+  font-size: clamp(52px, 5.8vw, 114px);
+}
+.ls h3 {
+  font-size: clamp(33px, 3vw, 60px);
+  letter-spacing: -0.04em;
+}
+.ls em {
+  color: var(--pine);
+}
+.ls small {
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  color: var(--pine);
+  margin-bottom: 23px;
+}
+.ls small i {
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+}
+.ls p {
+  max-width: 46ch;
+  margin: 22px 0 32px;
+  line-height: 1.62;
+  color: #504b52;
+  font-size: clamp(17px, 1.25vw, 22px);
+}
+.ls-hero {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  min-height: clamp(565px, calc(100svh - 237px), 58vw);
+}
+.ls-copy {
+  align-self: center;
+  padding: 6vw 2vw 6vw 5.2vw;
+}
+.ls-copy h1 {
+  font-size: min(8.6vw, 176px);
+  line-height: 0.88;
+}
+.ls-copy em {
+  display: block;
+  line-height: 1.02;
+}
+.ls-copy p {
+  max-width: 36ch;
+  margin: 28px 0 36px;
+}
+.ls-hero figure {
+  position: relative;
+  overflow: hidden;
+}
+.ls-hero img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 69% top;
+}
+.ls-strip {
+  background: var(--pine);
+  color: white;
+  padding-block: 29px;
+}
+.ls-strip h3,
+.ls-green h2,
+.ls-green p,
+.ls-strip a:hover,
+.ls-green a:hover {
+  color: var(--paper);
+}
+.ls-strip small,
+.ls-green small,
+.ls-green em {
+  color: #bdebdc;
+}
+.ls-strip small {
+  margin-bottom: 5px;
+  font-size: 10px;
+}
+.ls-times {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ls-times button {
+  border: 1px solid #b7b5ae;
+  padding: 15px 25px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.ls-times button:is(:hover, [aria-pressed='true']) {
+  background: var(--plum);
+  color: white;
+}
+.ls-strip button {
+  border-color: #ffffff80;
+}
+.ls-strip button:hover {
+  background: var(--paper);
+  color: var(--pine);
+}
+.ls-wrap {
+  padding: 7vw 5.2%;
+  max-width: 1880px;
+  margin: auto;
+}
+.ls-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2vw;
+  margin-top: 44px;
+}
+.ls-cards img,
+.ls-panel img,
+.ls-green img {
+  width: 100%;
+  aspect-ratio: 1.12;
+  object-fit: cover;
+  display: block;
+}
+.ls-cards small {
+  margin: 28px 0 12px;
+}
+.ls-cards span {
+  float: right;
+  font: 25px Arial;
+}
+.ls-cards a:hover h3 {
+  color: var(--pine);
+}
+.ls-cards p {
+  margin: 15px 0;
+}
+.ls-green,
+.ls-panel,
+.ls-split,
+.ls-book {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6vw;
+  align-items: center;
+}
+.ls-green {
+  background: var(--pine);
+  color: white;
+}
+.ls-green div {
+  padding: 50px 7vw 50px 0;
+}
+.ls-green img {
+  height: 100%;
+  max-height: 560px;
+}
+.ls-panel,
+.ls-book {
+  align-items: start;
+}
+.ls-panel img {
+  aspect-ratio: 1;
+  object-position: 60% top;
+}
+.ls-panel h3 {
+  margin-top: 50px;
+}
+.ls-panel ul {
+  list-style: none;
+  padding: 0;
+  columns: 2;
+  line-height: 2.3;
+  margin: 32px 0;
+}
+.ls-panel p a,
+.ls-book p a {
+  text-decoration: underline;
+}
+.ls-list {
+  margin: 28px 0;
+  border-top: 1px solid var(--rule);
+}
+.ls details {
+  border-bottom: 1px solid var(--rule);
+  padding: 21px 0;
+}
+.ls summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  color: var(--plum);
+  font-size: 20px;
+  font-weight: 700;
+}
+.ls summary:after {
+  content: '+';
+}
+.ls details[open] summary:after {
+  content: '−';
+}
+.ls-list p {
+  margin: 12px 0;
+}
+.ls-split h2 {
+  margin-bottom: 25px;
+}
+.ls-book {
+  grid-template-columns: 1.35fr 1fr;
+  margin: 44px 0;
+}
+.ls-book h3 {
+  margin: 28px 0 20px;
+}
+.ls-book label {
+  flex: 1;
+  font-weight: bold;
+}
+.ls select {
+  width: 100%;
+  display: block;
+  padding: 12px;
+  margin-top: 8px;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.ls aside {
+  background: #ece6f3;
+  padding: 35px;
+}
+.ls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ls footer {
+  background: #331b49;
+  color: #faf7ef;
+  padding-block: 48px;
+  font-size: 15px;
+  flex-wrap: wrap;
+}
+.ls footer p {
+  margin: 5px 0;
+  color: inherit;
+  font-size: 15px;
+}
+.ls footer a:hover {
+  color: #a9edcf;
+}
+.ls footer img {
+  width: 93px;
+}
+@media (max-width: 1050px) {
+  .ls-copy {
+    padding-left: 4vw;
+  }
+  .ls-hero {
+    min-height: 490px;
+  }
+  .ls-actions {
+    gap: 15px;
+  }
+  .ls .ls-line,
+  .ls .ls-btn {
+    font-size: 14px;
+    gap: 9px;
+  }
+  .ls .ls-btn {
+    padding: 15px;
+  }
+  .ls-times button {
+    padding: 13px 16px;
+  }
+  .ls header nav {
+    font-size: 14px;
+  }
+}
+@media (max-width: 880px) {
+  .ls header {
+    height: 83px;
+  }
+  .ls header nav {
+    display: none;
+  }
+  .ls header > button,
+  .ls header > div {
+    display: block;
+  }
+  .ls header .ls-logo img {
+    width: 82px;
+  }
+  .ls header .ls-menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: var(--paper);
+    gap: 0;
+    padding: 20px 5%;
+    box-shadow: 0 20px 32px #10082225;
+  }
+  .ls-menu a {
+    padding: 12px;
+  }
+  .ls-strip {
+    flex-wrap: wrap;
+  }
+  .ls-hero {
+    grid-template-columns: 49% 51%;
+  }
+  .ls-copy h1 {
+    font-size: 9.5vw;
+  }
+  .ls-copy small {
+    font-size: 9px;
+    gap: 10px;
+  }
+  .ls-copy p {
+    font-size: 16px;
+  }
+  .ls-book {
+    grid-template-columns: 1fr;
+  }
+  .ls-hero .ls-btn:after {
+    display: none;
+  }
+  .ls-cards span {
+    display: none;
+  }
+  .ls-panel ul {
+    columns: 1;
+  }
+}
+@media (max-width: 730px) {
+  .ls header {
+    padding: 0 4%;
+  }
+  .ls header .ls-btn {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .ls header .ls-btn:after {
+    display: none;
+  }
+  .ls header > button {
+    font-size: 14px;
+  }
+  .ls-logo img {
+    width: 75px;
+  }
+  .ls-hero,
+  .ls-cards,
+  .ls-panel,
+  .ls-green,
+  .ls-split {
+    grid-template-columns: 1fr;
+  }
+  .ls-hero figure {
+    grid-row: 1;
+    height: clamp(230px, 36svh, 410px);
+  }
+  .ls-hero img {
+    object-position: 67% top;
+  }
+  .ls-copy {
+    padding: 36px 5% 40px;
+  }
+  .ls-copy h1 {
+    font-size: clamp(60px, 17vw, 94px);
+  }
+  .ls-copy small {
+    margin-bottom: 18px;
+    font-size: 10px;
+  }
+  .ls-copy p {
+    margin: 17px 0 24px;
+    max-width: 38ch;
+  }
+  .ls-actions {
+    gap: 20px;
+  }
+  .ls .ls-line,
+  .ls .ls-btn {
+    font-size: 14px;
+  }
+  .ls-copy .ls-btn {
+    padding: 17px 20px;
+  }
+  .ls-strip {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 20px 0;
+  }
+  .ls-strip small {
+    font-size: 8px;
+  }
+  .ls-strip .ls-times {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .ls-strip button {
+    flex: 1;
+    padding: 12px 4px;
+    font-size: 14px;
+  }
+  .ls-strip .ls-line {
+    justify-self: end;
+    font-size: 13px;
+    align-self: end;
+  }
+  .ls-wrap,
+  .ls-green div {
+    padding: 54px 5%;
+  }
+  .ls-cards {
+    gap: 34px;
+    margin-top: 30px;
+  }
+  .ls-cards span {
+    display: inline;
+  }
+  .ls-green {
+    gap: 0;
+  }
+  .ls-green img {
+    max-height: 330px;
+  }
+  .ls-panel img {
+    margin-top: 15px;
+    aspect-ratio: 1.2;
+  }
+  .ls-panel ul {
+    columns: 2;
+  }
+  .ls footer {
+    align-items: start;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .ls-split {
+    gap: 8px;
+  }
+  .ls aside {
+    padding: 22px;
+  }
+  .ls select {
+    padding: 10px 4px;
+  }
+  .ls small {
+    font-size: 10px;
+  }
+  .ls summary {
+    font-size: 17px;
+  }
+  .ls h1:not(.ls-copy h1) {
+    font-size: 58px;
+  }
+}
+@media (max-width: 370px) {
+  .ls .ls-actions {
+    gap: 12px;
+  }
+  .ls-copy .ls-line:after {
+    display: none;
+  }
+  .ls-copy .ls-btn {
+    padding: 14px;
+  }
+  .ls .ls-line {
+    font-size: 13px;
+  }
+  .ls-strip small {
+    letter-spacing: 0.07em;
+  }
+  .ls header .ls-logo img {
+    width: 68px;
+  }
+}
+@media (max-width: 730px) {
+  .ls header .ls-logo {
+    top: 0;
+    padding: 0;
+  }
+  .ls header .ls-logo img {
+    width: 76px;
+  }
+  .ls-copy p {
+    text-wrap: balance;
+  }
+}
+@media (max-width: 365px) {
+  .ls header .ls-logo img {
+    width: 67px;
+  }
+  .ls header .ls-logo {
+    top: 5px;
+  }
+  .ls header .ls-btn {
+    padding: 12px 9px;
+    font-size: 12px;
+  }
+}
+
+/* Courtier integration layer — the standalone pack's visual system, adapted
+   to the platform booking, inquiry, shop and live-availability modules. */
+.ls {
+  --tenant-primary: var(--plum);
+  --tenant-accent: #bdebdc;
+  --tenant-bg: var(--paper);
+  --tenant-text: var(--ink);
+}
+
+.ls-missing-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.12;
+  background:
+    linear-gradient(135deg, rgba(73, 33, 110, 0.09), rgba(0, 91, 78, 0.13)),
+    repeating-linear-gradient(45deg, transparent 0 18px, rgba(73, 33, 110, 0.055) 18px 19px);
+  border: 1px solid var(--rule);
+}
+
+.ls-hero .ls-missing-media {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  height: 100%;
+  border: 0;
+}
+
+.ls-panel > .ls-missing-media { aspect-ratio: 1; }
+.ls-green > .ls-missing-media { height: 100%; max-height: 560px; aspect-ratio: auto; }
+
+/* Live opening strip. The pack used buttons; Courtier uses real links that
+   carry date, duration, court and start time into the booking flow. */
+.ls-times a {
+  border: 1px solid #b7b5ae;
+  padding: 15px 25px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+}
+.ls-times a:is(:hover, :focus-visible) {
+  background: var(--paper);
+  color: var(--pine);
+}
+.ls-strip .ls-openings-copy {
+  min-width: min(360px, 100%);
+}
+.ls-strip .ls-openings-copy h3 {
+  font-size: clamp(34px, 3.5vw, 62px);
+  letter-spacing: -0.04em;
+}
+.ls-strip .ls-openings-copy small {
+  margin-bottom: 7px;
+}
+.ls-strip > .ls-line {
+  flex: 0 0 auto;
+}
+
+/* Seasonal publishing notices use the same editorial language without
+   competing with the live court strip. */
+.ls-notices {
+  padding: 0 5.2%;
+  background: var(--paper);
+}
+.ls-notice {
+  max-width: 1880px;
+  margin: 0 auto;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: minmax(180px, 0.32fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: baseline;
+}
+.ls-notice small { margin: 0; }
+.ls-notice strong {
+  font-family: BirchDisplay, Georgia, serif;
+  color: var(--plum);
+  font-size: clamp(24px, 2.4vw, 38px);
+  line-height: 1.05;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+.ls-notice p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 76ch;
+}
+
+/* Front-desk inquiry forms. These post into Courtier's dashboard rather than
+   opening the visitor's mail client. */
+.ls-inquiry {
+  margin-top: 38px;
+  padding-top: 30px;
+  border-top: 1px solid var(--rule);
+}
+.ls-inquiry h3 {
+  font-size: clamp(34px, 3.4vw, 58px);
+  margin: 0 0 22px;
+}
+.ls-contact-form { color: var(--ink); }
+.ls-contact-form .contact-field {
+  color: var(--pine);
+  opacity: 1;
+}
+.ls-contact-form .contact-field input,
+.ls-contact-form .contact-field select,
+.ls-contact-form .contact-field textarea {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid #bdb6aa;
+  border-radius: 4px;
+  min-height: 44px;
+}
+.ls-contact-form .contact-field textarea { min-height: 108px; resize: vertical; }
+.ls-contact-form .contact-field input:focus,
+.ls-contact-form .contact-field select:focus,
+.ls-contact-form .contact-field textarea:focus {
+  outline: 3px solid rgba(0, 91, 78, 0.24);
+  outline-offset: 1px;
+  border-color: var(--pine);
+}
+.ls-contact-form .noir-cta,
+.ls-inquiry .noir-cta {
+  background: var(--plum) !important;
+  color: #fff !important;
+  border-radius: 5px;
+  padding: 15px 21px;
+  box-shadow: none;
+  font-family: BirchSans, sans-serif;
+}
+.ls-contact-form .noir-cta:hover,
+.ls-inquiry .noir-cta:hover {
+  background: var(--pine) !important;
+  transform: none;
+  box-shadow: none;
+}
+.ls-inquiry p,
+.ls-contact-form p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* Coach roster */
+.ls-coach-list {
+  list-style: none;
+  padding: 0;
+  columns: 2;
+  column-gap: 34px;
+  margin: 32px 0;
+}
+.ls-coach-list li {
+  break-inside: avoid;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.35;
+}
+.ls-coach-list strong {
+  display: block;
+  color: var(--plum);
+  font-size: 17px;
+}
+.ls-coach-list span {
+  display: block;
+  color: #625c67;
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+/* Platform booking + shop modules inside the Birch page shell. */
+.ls-booking-module .tenant-section,
+.ls .shop-storefront-grid,
+.ls .tenant-section {
+  width: 100%;
+  max-width: none;
+}
+.ls-booking-module .tenant-section {
+  padding: 32px 0 0;
+}
+.ls-booking-module .section-head {
+  display: none;
+}
+.ls .tenant-card {
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 12px 30px rgba(40, 25, 52, 0.06);
+  padding: clamp(19px, 2.2vw, 30px);
+}
+.ls .tenant-card h3,
+.ls .tenant-card h2 {
+  font-family: BirchDisplay, Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  color: var(--plum);
+}
+.ls .tenant-card h3 {
+  font-size: clamp(28px, 2.5vw, 42px);
+  margin: 0;
+}
+.ls .tenant-section p,
+.ls .tenant-card p,
+.ls .tenant-card li,
+.ls .shop-storefront-grid p {
+  color: #56515b;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ls .tenant-card p { margin: 0; max-width: none; }
+.ls .booking-shell {
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: clamp(18px, 2.5vw, 34px);
+}
+.ls .field label {
+  color: var(--pine);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ls .field input,
+.ls .field select,
+.ls .field textarea,
+.ls input[type="date"],
+.ls input[type="email"],
+.ls input[type="tel"],
+.ls input[type="text"],
+.ls input[type="number"],
+.ls select {
+  border: 1px solid #bdb6aa;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  min-height: 44px;
+  padding: 10px 12px;
+  font-family: BirchSans, sans-serif;
+}
+.ls .field input:focus,
+.ls .field select:focus,
+.ls input:focus,
+.ls select:focus {
+  outline: 3px solid rgba(0, 91, 78, 0.22);
+  outline-offset: 1px;
+  border-color: var(--pine);
+}
+.ls .button,
+.ls button.button {
+  background: var(--plum);
+  color: #fff;
+  border-radius: 5px;
+  box-shadow: none;
+  font-family: BirchSans, sans-serif;
+  min-height: 46px;
+}
+.ls .button:hover,
+.ls button.button:hover {
+  background: var(--pine);
+  box-shadow: none;
+  transform: none;
+}
+.ls .button.secondary {
+  background: transparent;
+  color: var(--plum);
+  border: 1px solid var(--plum);
+}
+.ls .button.secondary:hover {
+  background: var(--plum);
+  color: #fff;
+}
+.ls .tenant-section .slot-button,
+.ls .slot-button {
+  border: 1.5px solid rgba(0, 91, 78, 0.58) !important;
+  background: #fff;
+  color: var(--pine);
+  border-radius: 5px;
+  padding: 11px 9px;
+  min-height: 58px;
+  font-family: BirchSans, sans-serif;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.ls .tenant-section .slot-button:hover,
+.ls .slot-button:hover {
+  border-color: var(--pine) !important;
+  background: rgba(0, 91, 78, 0.06);
+  transform: none;
+}
+.ls .tenant-section .slot-button.selected,
+.ls .slot-button.selected {
+  background: var(--pine) !important;
+  border-color: var(--pine) !important;
+  color: #fff !important;
+}
+.ls .court-availability {
+  border-top: 1px solid var(--rule);
+}
+.ls .court-availability .spread strong {
+  font-family: BirchDisplay, Georgia, serif;
+  color: var(--plum);
+  font-size: 24px;
+  font-weight: 400;
+}
+.ls .price-panel {
+  position: sticky;
+  top: 18px;
+}
+.ls .waiver-box {
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  color: #55505a;
+}
+.ls .signature-canvas {
+  border: 1.5px dashed rgba(0, 91, 78, 0.55);
+  border-radius: 4px;
+  background: #fff;
+}
+.ls input[type="checkbox"] {
+  accent-color: var(--pine);
+  width: 16px;
+  height: 16px;
+}
+.ls .form-message {
+  border-radius: 4px;
+}
+.ls .muted { color: #6c6670; }
+.ls .eyebrow { color: var(--pine); }
+.ls .pill.green {
+  background: rgba(0, 91, 78, 0.1);
+  color: var(--pine);
+}
+.ls .storefront-product-image {
+  width: 100%;
+  aspect-ratio: 1.5;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--rule);
+}
+.ls .storefront-variant-row {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+.ls-contract-note {
+  font-size: 16px;
+}
+
+/* Keep type and tap targets controlled on narrow phones. */
+@media (max-width: 730px) {
+  .ls-notice { grid-template-columns: 1fr; gap: 4px; }
+  .ls-coach-list { columns: 1; }
+  .ls .booking-shell { grid-template-columns: 1fr; }
+  .ls .price-panel { position: static; }
+  .ls .slot-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .ls .tenant-card { padding: 18px; }
+}
+
+@media (min-width: 731px) and (max-width: 1050px) {
+  .ls .booking-shell { grid-template-columns: 1fr; }
+  .ls .price-panel { position: static; }
+}
+.ls-strip em { color: #bdebdc; }
+.ls-contact-form h3 {
+  font-family: BirchDisplay, Georgia, serif;
+  font-size: clamp(28px, 2.6vw, 44px);
+  color: var(--plum);
+  letter-spacing: -0.03em;
+}
+@media (max-width: 1050px) {
+  .ls-times a { padding: 13px 16px; }
+}
+@media (max-width: 730px) {
+  .ls-strip .ls-times a {
+    flex: 1;
+    padding: 12px 4px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 730px) {
+  .ls-panel > img,
+  .ls-panel > .ls-missing-media {
+    order: -1;
+    margin: 0 0 20px;
+  }
+}
