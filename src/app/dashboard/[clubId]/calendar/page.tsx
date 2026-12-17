@@ -24,48 +24,6 @@ export default async function CalendarPage({ params, searchParams }: { params: P
         <form method="get" className="row"><input type="date" name="date" defaultValue={date} /><button className="button secondary" type="submit">Go</button></form>
       </div>
 
-      <div className="grid three">
-        <div className="card stack"><h3>Phone / walk-in reservation</h3>
-          <StatefulForm action={createStaffReservationAction} className="form-grid" submitLabel="Create reservation">
-            <input type="hidden" name="clubId" value={clubId} />
-            <div className="field"><label>Date</label><input type="date" name="date" required defaultValue={date} /></div>
-            <div className="field"><label>Court</label><select name="courtId">{courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}</select></div>
-            <div className="field"><label>Start</label><input type="time" name="startTime" required /></div>
-            <div className="field"><label>End</label><input type="time" name="endTime" required /></div>
-            <div className="field full"><label>Customer name</label><input name="customerName" required /></div>
-            <div className="field"><label>Email</label><input type="email" name="customerEmail" /></div>
-            <div className="field"><label>Phone</label><input name="customerPhone" /></div>
-            <div className="field full"><label>Notes</label><textarea name="notes" /></div>
-          </StatefulForm>
-        </div>
-        <div className="card stack"><h3>One-time lesson / contract block</h3>
-          <StatefulForm action={createBlockAction} className="form-grid" submitLabel="Create block">
-            <input type="hidden" name="clubId" value={clubId} />
-            <div className="field"><label>Date</label><input type="date" name="date" required defaultValue={date} /></div>
-            <div className="field"><label>Court</label><select name="courtId">{courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}</select></div>
-            <div className="field"><label>Start</label><input type="time" name="startTime" required /></div>
-            <div className="field"><label>End</label><input type="time" name="endTime" required /></div>
-            <div className="field"><label>Type</label><select name="blockType"><option value="lesson">Lesson</option><option value="contract">Contract</option><option value="maintenance">Maintenance</option><option value="closure">Closure</option><option value="other">Other</option></select></div>
-            <div className="field"><label>Title</label><input name="title" required /></div>
-            <div className="field full"><label>Notes</label><textarea name="notes" /></div>
-          </StatefulForm>
-        </div>
-        <div className="card stack"><h3>Weekly recurring block</h3>
-          <StatefulForm action={createRecurringBlockAction} className="form-grid" submitLabel="Create recurring series">
-            <input type="hidden" name="clubId" value={clubId} />
-            <div className="field"><label>First date</label><input type="date" name="date" required defaultValue={date} /></div>
-            <div className="field"><label>Court</label><select name="courtId">{courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}</select></div>
-            <div className="field"><label>Start</label><input type="time" name="startTime" required /></div>
-            <div className="field"><label>End</label><input type="time" name="endTime" required /></div>
-            <div className="field"><label>Occurrences</label><input type="number" min="1" max="104" name="occurrences" defaultValue={8} /></div>
-            <div className="field"><label>Type</label><select name="blockType"><option value="lesson">Lesson</option><option value="contract">Contract</option><option value="maintenance">Maintenance</option><option value="other">Other</option></select></div>
-            <div className="field"><label>Title</label><input name="title" required /></div>
-            <div className="field full"><label>Notes</label><textarea name="notes" /></div>
-          </StatefulForm>
-          <p className="small muted">All affected dates are inserted in one transaction. If any occurrence conflicts, the series is not created. Individual occurrences can then be cancelled or moved as exceptions.</p>
-        </div>
-      </div>
-
       <div className="calendar-wrap">
         <div className="calendar-grid" style={{ "--court-count": Math.max(courts.length, 1) } as React.CSSProperties}>
           <div className="calendar-cell head">Time</div>
@@ -105,6 +63,53 @@ export default async function CalendarPage({ params, searchParams }: { params: P
           })}
         </div>
       </div>
+
+      <section className="stack">
+        <div className="spread">
+          <div><span className="eyebrow">Front desk tools</span><h2>Create bookings and court blocks</h2><p className="lede">Phone reservations, lessons, contracts, maintenance, and closures share the same conflict-safe inventory as online bookings.</p></div>
+        </div>
+        <div className="grid three">
+        <div className="card stack"><h3>Phone / walk-in reservation</h3>
+          <StatefulForm action={createStaffReservationAction} className="form-grid" submitLabel="Create reservation">
+            <input type="hidden" name="clubId" value={clubId} />
+            <div className="field"><label>Date</label><input type="date" name="date" required defaultValue={date} /></div>
+            <div className="field"><label>Court</label><select name="courtId">{courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}</select></div>
+            <div className="field"><label>Start</label><input type="time" name="startTime" required /></div>
+            <div className="field"><label>End</label><input type="time" name="endTime" required /></div>
+            <div className="field full"><label>Customer name</label><input name="customerName" required /></div>
+            <div className="field"><label>Email</label><input type="email" name="customerEmail" /></div>
+            <div className="field"><label>Phone</label><input name="customerPhone" /></div>
+            <div className="field full"><label>Notes</label><textarea name="notes" /></div>
+          </StatefulForm>
+        </div>
+        <div className="card stack"><h3>One-time lesson / contract block</h3>
+          <StatefulForm action={createBlockAction} className="form-grid" submitLabel="Create block">
+            <input type="hidden" name="clubId" value={clubId} />
+            <div className="field"><label>Date</label><input type="date" name="date" required defaultValue={date} /></div>
+            <div className="field"><label>Court</label><select name="courtId">{courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}</select></div>
+            <div className="field"><label>Start</label><input type="time" name="startTime" required /></div>
+            <div className="field"><label>End</label><input type="time" name="endTime" required /></div>
+            <div className="field"><label>Type</label><select name="blockType"><option value="lesson">Lesson</option><option value="contract">Contract</option><option value="maintenance">Maintenance</option><option value="closure">Closure</option><option value="other">Other</option></select></div>
+            <div className="field"><label>Title</label><input name="title" required /></div>
+            <div className="field full"><label>Notes</label><textarea name="notes" /></div>
+          </StatefulForm>
+        </div>
+        <div className="card stack"><h3>Weekly recurring block</h3>
+          <StatefulForm action={createRecurringBlockAction} className="form-grid" submitLabel="Create recurring series">
+            <input type="hidden" name="clubId" value={clubId} />
+            <div className="field"><label>First date</label><input type="date" name="date" required defaultValue={date} /></div>
+            <div className="field"><label>Court</label><select name="courtId">{courts.map((court) => <option key={court.id} value={court.id}>{court.name}</option>)}</select></div>
+            <div className="field"><label>Start</label><input type="time" name="startTime" required /></div>
+            <div className="field"><label>End</label><input type="time" name="endTime" required /></div>
+            <div className="field"><label>Occurrences</label><input type="number" min="1" max="104" name="occurrences" defaultValue={8} /></div>
+            <div className="field"><label>Type</label><select name="blockType"><option value="lesson">Lesson</option><option value="contract">Contract</option><option value="maintenance">Maintenance</option><option value="other">Other</option></select></div>
+            <div className="field"><label>Title</label><input name="title" required /></div>
+            <div className="field full"><label>Notes</label><textarea name="notes" /></div>
+          </StatefulForm>
+          <p className="small muted">All affected dates are inserted in one transaction. If any occurrence conflicts, the series is not created. Individual occurrences can then be cancelled or moved as exceptions.</p>
+        </div>
+        </div>
+      </section>
     </div>
   );
 }
