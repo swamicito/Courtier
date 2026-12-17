@@ -8,6 +8,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   const { error } = await searchParams;
   const user = await getCurrentUser();
   if (user) redirect("/dashboard");
+  const requiresAccessCode = Boolean(process.env.DEMO_ACCESS_CODE);
   return (
     <main className="platform-shell">
       <nav className="platform-nav">
@@ -31,13 +32,14 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
           <form action={signInDemo} className="form-grid">
             <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required defaultValue="owner@demotennis.example" /></div>
             <div className="field"><label htmlFor="fullName">Name</label><input id="fullName" name="fullName" defaultValue="Demo Owner" /></div>
+            {requiresAccessCode ? <div className="field full"><label htmlFor="accessCode">Demo access code</label><input id="accessCode" name="accessCode" type="password" required autoComplete="off" /></div> : null}
             <div className="full row">
               <button className="button" type="submit">Continue</button>
               <span className="muted small">No password is used in the local demo adapter.</span>
             </div>
           </form>
           )}
-          {authProvider() === "dev" ? (
+          {authProvider() === "dev" && !requiresAccessCode ? (
           <div className="grid three">
             {[
               ["owner@demotennis.example", "Owner"],

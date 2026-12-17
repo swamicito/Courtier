@@ -24,8 +24,12 @@ function assertDevAuthAllowed() {
   }
 }
 
-export async function createDevSession(input: { email: string; fullName?: string }) {
+export async function createDevSession(input: { email: string; fullName?: string; accessCode?: string }) {
   assertDevAuthAllowed();
+  const requiredAccessCode = process.env.DEMO_ACCESS_CODE;
+  if (requiredAccessCode && input.accessCode !== requiredAccessCode) {
+    throw new Error("The demo access code is incorrect");
+  }
   const email = input.email.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Enter a valid email address");
   const fullName = input.fullName?.trim() || email.split("@")[0];
