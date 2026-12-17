@@ -152,19 +152,20 @@ async function OpeningsPanel({ club, base }: { club: ClubRow; base: string }) {
 }
 
 export async function renderHeritagePath({
-  club, content, data, preview, segments
+  club, content, data, preview, segments, baseOverride
 }: {
   club: ClubRow;
   content: SiteContent;
   data: SiteData;
   preview: boolean;
   segments: string[];
+  baseOverride?: string;
 }) {
   const key = segments.join("/");
   const page = SEGMENT_PAGES[key];
   if (!page) notFound();
 
-  const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
+  const base = baseOverride ?? (preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`);
   const media = await mediaForClub(club.id);
 
   const hoursRows = (data.hours || []) as Array<{ day_label?: string; label?: string; open_time?: string; close_time?: string; hours_label?: string }>;

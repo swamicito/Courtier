@@ -91,13 +91,14 @@ function chrome(preview: boolean, slug: string) {
 }
 
 export async function renderVarsityPath({
-  club, content, data, preview, segments
+  club, content, data, preview, segments, baseOverride
 }: {
   club: ClubRow;
   content: SiteContent;
   data: SiteData;
   preview: boolean;
   segments: string[];
+  baseOverride?: string;
   searchParams?: Record<string, string | string[] | undefined>;
 }) {
   const key = segments.join("/");
@@ -105,7 +106,7 @@ export async function renderVarsityPath({
   const page = SEGMENT_PAGES[key];
   if (!page) notFound();
 
-  const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
+  const base = baseOverride ?? (preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`);
   const clubContent = {
     ...edison,
     name: club.name || edison.name,

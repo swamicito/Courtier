@@ -96,13 +96,14 @@ const SEGMENT_PAGES: Record<string, Page> = {
 };
 
 export async function renderClubhousePath({
-  club, content, data, preview, segments
+  club, content, data, preview, segments, baseOverride
 }: {
   club: Club;
   content: SiteContent;
   data: SiteData;
   preview: boolean;
   segments: string[];
+  baseOverride?: string;
   searchParams?: Record<string, string | string[] | undefined>;
 }) {
   const key = segments.join("/");
@@ -110,7 +111,7 @@ export async function renderClubhousePath({
   const page = SEGMENT_PAGES[key];
   if (!page) notFound();
 
-  const base = preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`;
+  const base = baseOverride ?? (preview ? `/dashboard/${club.id}/preview` : `/clubs/${club.slug}`);
   const clubContent = clubContentFor(club, data);
   const links = linksFor(base);
   const images = await imagesForClub(club.id);
