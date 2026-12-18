@@ -146,10 +146,47 @@ async function recordDelivery(emailId: string, input: { status: "sent" | "failed
   );
 }
 
+function emailListEnv(name: "TRANSACTIONAL_EMAIL_REDIRECT_TO" | "TRANSACTIONAL_EMAIL_ALLOWED_RECIPIENTS") {
+  const raw = (process.env[name] || "").trim();
+  if (!raw) return { configured: false, emails: [] as string[] };
+  return {
+    configured: true,
+    emails: raw.split(/[,\s]+/).map((value) => value.trim().toLowerCase()).filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+  };
+}
+
+function deliveryControl(recipient: string) {
+  const redirect = emailListEnv("TRANSACTIONAL_EMAIL_REDIRECT_TO");
+  if (redirect.configured) {
+    if (!redirect.emails.length) return { blocked: true, reason: "TRANSACTIONAL_EMAIL_REDIRECT_TO does not contain a valid email address", to: [] as string[], redirected: false };
+    return { blocked: false, reason: "", to: redirect.emails, redirected: true };
+  }
+  const allowed = emailListEnv("TRANSACTIONAL_EMAIL_ALLOWED_RECIPIENTS");
+  if (allowed.configured) {
+    if (!allowed.emails.length) return { blocked: true, reason: "TRANSACTIONAL_EMAIL_ALLOWED_RECIPIENTS does not contain a valid email address", to: [] as string[], redirected: false };
+    if (!allowed.emails.includes(recipient.toLowerCase())) return { blocked: true, reason: "recipient is not in TRANSACTIONAL_EMAIL_ALLOWED_RECIPIENTS", to: [] as string[], redirected: false };
+  }
+  return { blocked: false, reason: "", to: [recipient], redirected: false };
+}
+
+function htmlWithTestNotice(html: string, notice: string) {
+  const banner = `<div style="background:#fff3cd;color:#593c00;padding:12px 16px;font-family:Arial,sans-serif;font-size:14px;line-height:1.4">${escapeHtml(notice)}</div>`;
+  return /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (match) => `${match}${banner}`) : `${banner}${html}`;
+}
+
 async function deliverEmail(row: StoredEmailRow) {
   const provider = configuredProvider();
+  const delivery = deliveryControl(row.recipient);
+  if (delivery.blocked) {
+    await recordDelivery(row.id, { status: "failed", provider, error: `Transactional email blocked by recipient restrictions: ${delivery.reason}` });
+    return;
+  }
+  const notice = delivery.redirected ? `Courtier test copy. Intended recipient: ${row.recipient}` : "";
+  const subject = delivery.redirected ? `[test copy] ${row.subject}` : row.subject;
+  const textBody = notice ? `${notice}\n\n${row.text_body}` : row.text_body;
+  const htmlBody = notice ? htmlWithTestNotice(row.html_body, notice) : row.html_body;
   if (provider === "log") {
-    console.info(`transactional_email_log template=${row.template} recipient=${row.recipient} subject=${JSON.stringify(row.subject)}`);
+    console.info(`transactional_email_log template=${row.template} recipient=${delivery.to.join(",")} subject=${JSON.stringify(subject)}`);
     await recordDelivery(row.id, { status: "sent", provider, providerMessageId: `log:${row.id}` });
     return;
   }
@@ -169,10 +206,10 @@ async function deliverEmail(row: StoredEmailRow) {
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "courtier/1.0" },
       body: JSON.stringify({
         from,
-        to: [row.recipient],
-        subject: row.subject,
-        text: row.text_body,
-        html: row.html_body,
+        to: delivery.to,
+        subject,
+        text: textBody,
+        html: htmlBody,
         ...(row.reply_to ? { reply_to: [row.reply_to] } : {})
       })
     });

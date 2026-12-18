@@ -22,9 +22,16 @@ export type PaymentRow = {
   created_at: Date;
 };
 
+function stripeTestModeRequired() {
+  return ["1", "true", "yes", "on"].includes((process.env.STRIPE_REQUIRE_TEST_MODE || "").trim().toLowerCase());
+}
+
 function stripeClient() {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("Stripe is not configured");
+  if (stripeTestModeRequired() && !key.startsWith("sk_test_") && !key.startsWith("rk_test_")) {
+    throw new Error("Stripe test mode is required in this environment; live or unrecognized Stripe keys are blocked");
+  }
   return new Stripe(key);
 }
 

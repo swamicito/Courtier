@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { one, query } from "../src/lib/db";
 import { createFixtureClub, dateDaysAhead, prepareTestDatabase, resetTestDatabase, shutdownTestDb, clubTimeUtc } from "./helpers";
 import { quoteCourtPrice, expireHolds } from "../src/lib/services/schedule";
@@ -14,7 +14,7 @@ import {
 import { getMembership, requireClubPermission, roleCan } from "../src/lib/auth";
 import { createClubWithOwner, getPublishedSiteContent, publishClubSite } from "../src/lib/services/content";
 import { upsertRateBand } from "../src/lib/services/operations";
-import { handleStripeWebhook, recordManualPayment, stripeWebhookTestSignature } from "../src/lib/services/payments";
+import { createCourtCheckoutSession, handleStripeWebhook, recordManualPayment, stripeWebhookTestSignature } from "../src/lib/services/payments";
 import { adjustInventory, cancelOrder, createProductOrder, expireProductOrders, listInventoryEvents, listLowStockAlerts, listOrders, markOrderCollected, markOrderPaid, markOrderReady, upsertProduct } from "../src/lib/services/shop";
 import { safelySendContactMessageEmails, safelySendTourLeadEmails, sendOrderConfirmationEmail } from "../src/lib/services/email";
 import { createContactMessage } from "../src/lib/services/contact-messages";
@@ -217,6 +217,38 @@ describe("payments and guest cancellation", () => {
     })).rejects.toThrow("does not belong");
   });
 
+  it("blocks live Stripe keys when test mode is required", async () => {
+    const previousRequireTest = process.env.STRIPE_REQUIRE_TEST_MODE;
+    const previousSecret = process.env.STRIPE_SECRET_KEY;
+    process.env.STRIPE_REQUIRE_TEST_MODE = "true";
+    process.env.STRIPE_SECRET_KEY = "sk_live_dummy";
+    try {
+      const fixture = await createFixtureClub({ slug: "stripe-guard", ownerEmail: "stripguard@example.test" });
+      await query("UPDATE payment_settings SET stripe_enabled=true WHERE club_id=$1", [fixture.club.id]);
+      const hold = await createBookingHold({
+        clubId: fixture.club.id,
+        clubTimezone: fixture.club.timezone,
+        courtId: fixture.court.id,
+        startsAt: clubTimeUtc(5, 13 * 60),
+        endsAt: clubTimeUtc(5, 14 * 60),
+        customerName: "Guard Player",
+        customerEmail: "guard@example.test"
+      });
+      await expect(createCourtCheckoutSession({
+        clubId: fixture.club.id,
+        clubSlug: fixture.club.slug,
+        clubName: fixture.club.name,
+        hold: hold.hold,
+        guestToken: "unused"
+      })).rejects.toThrow("test mode is required");
+    } finally {
+      if (previousRequireTest === undefined) delete process.env.STRIPE_REQUIRE_TEST_MODE;
+      else process.env.STRIPE_REQUIRE_TEST_MODE = previousRequireTest;
+      if (previousSecret === undefined) delete process.env.STRIPE_SECRET_KEY;
+      else process.env.STRIPE_SECRET_KEY = previousSecret;
+    }
+  });
+
   it("processes signed payment webhooks idempotently and treats duplicate events as no-ops", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
     process.env.STRIPE_SECRET_KEY = "sk_test_dummy";
@@ -301,6 +333,45 @@ describe("payments and guest cancellation", () => {
 });
 
 describe("communication notifications", () => {
+  it("redirects externally delivered email to controlled test recipients", async () => {
+    const keys = ["TRANSACTIONAL_EMAIL_PROVIDER", "RESEND_API_KEY", "TRANSACTIONAL_EMAIL_FROM", "TRANSACTIONAL_EMAIL_REDIRECT_TO", "TRANSACTIONAL_EMAIL_ALLOWED_RECIPIENTS"];
+    const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+    process.env.TRANSACTIONAL_EMAIL_PROVIDER = "resend";
+    process.env.RESEND_API_KEY = "re_test_dummy";
+    process.env.TRANSACTIONAL_EMAIL_FROM = "Courtier Test <test@example.test>";
+    process.env.TRANSACTIONAL_EMAIL_REDIRECT_TO = "controlled-inbox@example.test";
+    delete process.env.TRANSACTIONAL_EMAIL_ALLOWED_RECIPIENTS;
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "email_test" }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const fixture = await createFixtureClub({ slug: "redirect-mail", ownerEmail: "redirectmail@example.test" });
+      const message = await createContactMessage({
+        clubId: fixture.club.id,
+        name: "Redirect Player",
+        email: "redirect-player@example.test",
+        subject: "Lesson inquiry",
+        message: "Please keep this copy inside the test inbox."
+      });
+      await safelySendContactMessageEmails(message.id);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const bodies = fetchMock.mock.calls.map((call) => JSON.parse(String(((call as unknown[])[1] as RequestInit).body)) as { to: string[]; subject: string; text: string; html: string });
+      for (const body of bodies) {
+        expect(body.to).toEqual(["controlled-inbox@example.test"]);
+        expect(body.subject.startsWith("[test copy] ")).toBe(true);
+        expect(body.text).toContain("Courtier test copy. Intended recipient:");
+        expect(body.html).toContain("Courtier test copy. Intended recipient:");
+      }
+      expect(bodies.some((body) => body.text.includes("redirect-player@example.test"))).toBe(true);
+      expect(bodies.some((body) => body.text.includes("club@example.test"))).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      for (const key of keys) {
+        if (previous[key] === undefined) delete process.env[key];
+        else process.env[key] = previous[key];
+      }
+    }
+  });
+
   it("sends customer confirmations and staff alerts for contact messages and tour leads", async () => {
     const fixture = await createFixtureClub({ slug: "communications-club", ownerEmail: "communications@example.test" });
     const message = await createContactMessage({
