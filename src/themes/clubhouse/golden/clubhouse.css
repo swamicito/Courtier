@@ -572,6 +572,9 @@
   background: var(--pine);
   color: var(--ivory);
 }
+.mc-club :is(.mc-today, .mc-band, footer) p {
+  color: #f8f5ebe0;
+}
 .mc-band {
   position: relative;
   isolation: isolate;
